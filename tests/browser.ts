@@ -99,8 +99,19 @@ try {
   const first = await hole(host), second = await hole(guest)
   assert.equal(new Set([...first,...second]).size, 4)
   assert.deepEqual(await hole(observer), [])
+  let resumes = 0
+  table.io.once('connection', socket => {
+    socket.use(([event, command, ack], next) => {
+      if (event === 'command' && command.type === 'resume' && ++resumes === 1) {
+        ack({ ok: false, error: '入房请求过多，请稍后重试。', retryable: true })
+        return
+      }
+      next()
+    })
+  })
   await guest.reload()
   await guest.locator('.hole').waitFor()
+  assert.equal(resumes, 2)
   assert.deepEqual(await hole(guest), second)
   await guest.context().setOffline(true)
   await guest.getByText('正在重连…').waitFor()

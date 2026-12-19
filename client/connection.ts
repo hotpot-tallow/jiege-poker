@@ -96,7 +96,15 @@ export function useConnection() {
     notify('')
     const generation = serial.current
     try {
-      const reply = await socket.timeout(10000).emitWithAck('command', command)
+      let reply = await socket.timeout(10000).emitWithAck('command', command)
+      // Players reaching us through the same tunnel can share an entry limit.
+      // A temporary refusal must not erase the tab's only seat credential.
+      while (command.type === 'resume' && !reply.ok && reply.retryable) {
+        if (generation !== serial.current) return false
+        await new Promise(resolve => window.setTimeout(resolve, 750 + Math.random() * 1250))
+        if (generation !== serial.current || !socket.connected) return false
+        reply = await socket.timeout(10000).emitWithAck('command', command)
+      }
       if (generation !== serial.current) return false
       if (!reply.ok) {
         if (command.type === 'resume') save(null)
@@ -163,6 +171,7 @@ export function useConnection() {
     window.addEventListener('pagehide', offline)
     window.addEventListener('pageshow', online)
     return () => {
+      serial.current++
       window.removeEventListener('pagehide', offline)
       window.removeEventListener('pageshow', online)
       close?.()

@@ -399,6 +399,26 @@ it('keeps a settled hand and retries a temporarily locked result without duplica
   }
 })
 
+it('distinguishes a throttled reconnection from an invalid seat', () => {
+  vi.useFakeTimers()
+  const { connect } = harness()
+  const host = connect()
+  const session = create(host)
+  host.disconnect()
+  const resume = { type: 'resume', ...session }
+  for (let i = 0; i < 59; i++) {
+    const peer = connect()
+    const result = peer.request({ ...resume, token: 'X'.repeat(43) })
+    expect(result).toEqual({ ok: false, error: '会话已失效，请重新加入房间。' })
+    peer.disconnect()
+  }
+  const guest = connect()
+  expect(guest.request(resume)).toMatchObject({ ok: false, retryable: true })
+  vi.advanceTimersByTime(500)
+  expect(guest.must(resume).session).toEqual(session)
+  expect(guest.state.me).toBe(host.state.me)
+})
+
 it('limits authentication across connections and allows only the shared reactions at a bounded rate', () => {
   vi.useFakeTimers()
   const { connect } = harness()

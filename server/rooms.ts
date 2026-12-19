@@ -69,6 +69,9 @@ interface Connection {
 }
 
 class CommandError extends Error {}
+class EntryBusy extends CommandError {
+  constructor() { super('入房请求过多，请稍后重试。') }
+}
 
 function useToken(bucket: Bucket, capacity: number, refillMs: number, now: number): boolean {
   bucket.tokens = Math.min(capacity, bucket.tokens + Math.max(0, now - bucket.updatedAt) / refillMs)
@@ -149,11 +152,11 @@ export function attachRoomHandlers(
     const now = Date.now()
     let bucket = authSources.get(source)
     if (!bucket) {
-      if (authSources.size >= MAX_AUTH_SOURCES) throw new CommandError('入房请求过多，请稍后重试。')
+      if (authSources.size >= MAX_AUTH_SOURCES) throw new EntryBusy()
       bucket = { tokens: 60, updatedAt: now }
       authSources.set(source, bucket)
     }
-    if (!useToken(bucket, 60, 500, now)) throw new CommandError('入房请求过多，请稍后重试。')
+    if (!useToken(bucket, 60, 500, now)) throw new EntryBusy()
   }
 
   function clearTurn(room: Room): void {
@@ -466,7 +469,7 @@ export function attachRoomHandlers(
     function onCommand(input: unknown, ack: (reply: Reply) => void): void {
       if (typeof ack !== 'function') return
       if (!useToken(connection.commands, 24, 100, Date.now())) {
-        ack({ ok: false, error: '操作太快了，请稍后再试。' })
+        ack({ ok: false, error: '操作太快了，请稍后再试。', retryable: true })
         return
       }
       const parsed = commandSchema.safeParse(input)
@@ -479,7 +482,8 @@ export function attachRoomHandlers(
         outcome = dispatch(connection, parsed.data)
       } catch (error) {
         if (!(error instanceof CommandError)) console.error('处理房间命令失败。', error)
-        ack({ ok: false, error: error instanceof CommandError ? error.message : '房间暂时无法完成操作。' })
+        if (error instanceof EntryBusy) ack({ ok: false, error: error.message, retryable: true })
+        else ack({ ok: false, error: error instanceof CommandError ? error.message : '房间暂时无法完成操作。' })
         return
       }
       ack(outcome.session ? { ok: true, session: outcome.session } : { ok: true })
