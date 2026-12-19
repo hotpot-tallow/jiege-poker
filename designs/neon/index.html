@@ -1,0 +1,4506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>翠阁夜局 · 好友德州扑克</title>
+<style>
+  :root {
+    /* Nocturne Jade Salon Palette */
+    --bg-room-deep: #070b0a;
+    --bg-room-mid: #0e1614;
+    --bg-room-warm: #19211d;
+
+    --felt-center: #165947;
+    --felt-mid: #0f4436;
+    --felt-edge: #082820;
+    --felt-shadow: #041712;
+
+    --rail-outer: #261812;
+    --rail-mid: #352118;
+    --rail-inner: #180f0b;
+    --brass-bright: #ebd096;
+    --brass-main: #cfa85c;
+    --brass-deep: #8b682c;
+
+    --surface-glass: rgba(14, 21, 19, 0.86);
+    --surface-card-pod: rgba(16, 24, 22, 0.92);
+    --surface-dock: rgba(11, 17, 15, 0.94);
+    --border-subtle: rgba(215, 184, 118, 0.18);
+    --border-strong: rgba(215, 184, 118, 0.42);
+
+    --text-primary: #f5f1e6;
+    --text-secondary: #b9c3bd;
+    --text-muted: #7b8a83;
+
+    --accent-gold: #e4be73;
+    --accent-jade: #28a97b;
+    --accent-jade-deep: #187a58;
+    --accent-crimson: #c93b44;
+    --accent-crimson-deep: #8e232a;
+    --accent-amber: #e29b38;
+
+    --card-bg-top: #fdfaf3;
+    --card-bg-bot: #efe8d8;
+    --card-ink-black: #171a20;
+    --card-ink-red: #c42733;
+
+    --shadow-soft: 0 10px 28px rgba(0, 0, 0, 0.48);
+    --shadow-card: 0 8px 18px rgba(0, 0, 0, 0.45), 0 2px 5px rgba(0, 0, 0, 0.35);
+
+    --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-serif: Georgia, "Songti SC", "STSong", serif;
+
+    /* Responsive Card Sizing */
+    --comm-w: 76px;
+    --comm-h: 108px;
+    --hero-card-w: 74px;
+    --hero-card-h: 104px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-room-deep);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.35;
+    user-select: none;
+  }
+
+  /* Ambient Salon Room Backdrop */
+  .room-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse 72% 62% at 50% 45%, rgba(44, 108, 86, 0.28) 0%, rgba(18, 36, 30, 0.16) 46%, rgba(6, 10, 9, 0.94) 100%),
+      radial-gradient(ellipse 46% 32% at 50% 10%, rgba(235, 198, 124, 0.12) 0%, transparent 62%),
+      linear-gradient(180deg, #0d1513 0%, #070b0a 100%);
+    pointer-events: none;
+  }
+
+  .room-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.04;
+    background-image:
+      repeating-linear-gradient(45deg, rgba(255, 240, 210, 0.45) 0px, rgba(255, 240, 210, 0.45) 1px, transparent 1px, transparent 24px),
+      repeating-linear-gradient(-45deg, rgba(255, 240, 210, 0.45) 0px, rgba(255, 240, 210, 0.45) 1px, transparent 1px, transparent 24px);
+  }
+
+  /* App Shell: Fixed 100dvh, Zero Page Scroll, Strict Width Containment */
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ===================== TOP HUD BAR ===================== */
+  .top-hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 22px 6px;
+    z-index: 20;
+    min-height: 50px;
+  }
+
+  .hud-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .room-seal {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px 5px 8px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(24, 36, 32, 0.92), rgba(13, 21, 19, 0.92));
+    border: 1px solid var(--border-subtle);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+    white-space: nowrap;
+  }
+
+  .seal-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, #f1d99e, #a87f35 76%);
+    color: #16120a;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-serif);
+    font-weight: 700;
+    font-size: 13px;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55);
+  }
+
+  .room-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text-primary);
+  }
+
+  .room-sub {
+    font-size: 11px;
+    color: var(--accent-gold);
+    opacity: 0.9;
+    margin-left: 2px;
+  }
+
+  .meta-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(14, 22, 20, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .meta-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: rgba(215, 184, 118, 0.5);
+  }
+
+  .street-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(228, 190, 115, 0.16);
+    border: 1px solid rgba(228, 190, 115, 0.38);
+    color: var(--brass-bright);
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .hud-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(18, 28, 25, 0.85);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .hud-btn:hover {
+    border-color: var(--border-strong);
+    background: rgba(26, 40, 36, 0.96);
+    transform: translateY(-1px);
+  }
+
+  .hud-btn:active {
+    transform: translateY(0);
+  }
+
+  .hud-btn-invite {
+    background: linear-gradient(180deg, rgba(212, 173, 94, 0.22), rgba(145, 108, 42, 0.18));
+    border-color: rgba(228, 190, 115, 0.45);
+    color: var(--brass-bright);
+  }
+
+  .hud-btn-invite:hover {
+    background: linear-gradient(180deg, rgba(228, 190, 115, 0.3), rgba(155, 116, 48, 0.25));
+    box-shadow: 0 0 16px rgba(228, 190, 115, 0.2);
+  }
+
+  .hud-btn-icon {
+    width: 34px;
+    padding: 0;
+  }
+
+  .hud-btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+
+  .hud-btn.muted {
+    color: var(--text-muted);
+  }
+
+  /* ===================== MAIN TABLE ARENA ===================== */
+  .table-arena {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 34px 36px 28px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .table-stage {
+    position: relative;
+    width: min(1140px, 100%);
+    height: min(550px, 100%);
+    max-height: 570px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Luxury Stadium-Oval Poker Table */
+  .poker-table {
+    position: relative;
+    width: 85%;
+    height: 82%;
+    border-radius: 270px;
+    background:
+      linear-gradient(180deg, #432a1f 0%, #261711 46%, #140c09 100%);
+    padding: 18px;
+    box-shadow:
+      0 34px 70px rgba(0, 0, 0, 0.74),
+      0 12px 24px rgba(0, 0, 0, 0.56),
+      0 0 80px rgba(20, 74, 57, 0.22),
+      inset 0 2px 3px rgba(255, 224, 180, 0.18),
+      inset 0 -4px 8px rgba(0, 0, 0, 0.78);
+  }
+
+  /* Fine stitched leather detail on outer rail */
+  .poker-table::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 254px;
+    border: 1px dashed rgba(230, 194, 134, 0.18);
+    pointer-events: none;
+  }
+
+  /* Brushed Brass Inner Trim */
+  .table-brass-ring {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 242px;
+    padding: 3px;
+    background: linear-gradient(145deg, #ecd39a 0%, #a9823a 32%, #6d501d 55%, #d6b267 82%, #7d5c24 100%);
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.65),
+      0 1px 2px rgba(255, 232, 180, 0.25);
+  }
+
+  /* Emerald Wool Baize Felt */
+  .table-felt {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 239px;
+    background:
+      radial-gradient(ellipse 62% 56% at 50% 45%, rgba(255, 240, 200, 0.08) 0%, transparent 64%),
+      radial-gradient(ellipse 76% 70% at 50% 48%, var(--felt-center) 0%, var(--felt-mid) 56%, var(--felt-edge) 88%, var(--felt-shadow) 100%);
+    box-shadow:
+      inset 0 14px 32px rgba(0, 0, 0, 0.56),
+      inset 0 -10px 24px rgba(0, 0, 0, 0.48),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+  }
+
+  /* Subtle Woven Baize Texture */
+  .felt-texture {
+    position: absolute;
+    inset: 0;
+    opacity: 0.16;
+    background-image:
+      radial-gradient(rgba(255, 255, 255, 0.22) 0.5px, transparent 0.5px),
+      radial-gradient(rgba(0, 0, 0, 0.32) 0.5px, transparent 0.5px);
+    background-size: 6px 6px;
+    background-position: 0 0, 3px 3px;
+    pointer-events: none;
+  }
+
+  /* Brass Inner Betting Line */
+  .felt-line {
+    position: absolute;
+    inset: 22px 30px;
+    border-radius: 215px;
+    border: 1px solid rgba(228, 190, 115, 0.22);
+    box-shadow: inset 0 0 0 3px rgba(6, 28, 22, 0.24);
+    pointer-events: none;
+  }
+
+  /* Subtle Center Watermark Crest */
+  .felt-watermark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 240px;
+    height: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.065;
+    pointer-events: none;
+    color: var(--brass-bright);
+    letter-spacing: 0.32em;
+    font-family: var(--font-serif);
+    font-size: 13px;
+  }
+
+  .felt-watermark svg {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 6px;
+  }
+
+  /* ===================== CENTER POT + BOARD ===================== */
+  .board-center {
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 11px;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .pot-capsule {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 15px 5px 10px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(8, 22, 18, 0.86), rgba(5, 14, 12, 0.92));
+    border: 1px solid rgba(228, 190, 115, 0.36);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 240, 200, 0.12);
+    pointer-events: auto;
+  }
+
+  .pot-chips-ico {
+    display: flex;
+    align-items: center;
+  }
+
+  .pot-text-group {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+  }
+
+  .pot-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 0.04em;
+  }
+
+  .pot-amount {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--brass-bright);
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 6px rgba(228, 190, 115, 0.25);
+  }
+
+  .pot-note {
+    font-size: 11px;
+    color: rgba(228, 190, 115, 0.78);
+    padding-left: 7px;
+    border-left: 1px solid rgba(228, 190, 115, 0.25);
+  }
+
+  .community-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: auto;
+  }
+
+  .board-status {
+    min-height: 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: rgba(6, 18, 15, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 12px;
+    color: rgba(242, 237, 224, 0.92);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    transition: all 0.25s ease;
+  }
+
+  .board-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-gold);
+    box-shadow: 0 0 8px rgba(228, 190, 115, 0.75);
+  }
+
+  .board-status.win {
+    background: rgba(26, 98, 70, 0.72);
+    border-color: rgba(228, 190, 115, 0.55);
+    color: #fff6dc;
+  }
+
+  /* ===================== PLAYING CARDS ===================== */
+  .card-slot {
+    width: var(--comm-w);
+    height: var(--comm-h);
+    border-radius: 10px;
+    position: relative;
+    perspective: 700px;
+    flex-shrink: 0;
+  }
+
+  .card-placeholder {
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
+    border: 1.5px dashed rgba(228, 190, 115, 0.34);
+    background: rgba(4, 18, 14, 0.28);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: rgba(228, 190, 115, 0.52);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.28);
+  }
+
+  .card-placeholder svg {
+    width: 18px;
+    height: 18px;
+    opacity: 0.55;
+  }
+
+  .playing-card {
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
+    background: linear-gradient(160deg, var(--card-bg-top) 0%, #f8f3e7 55%, var(--card-bg-bot) 100%);
+    box-shadow:
+      var(--shadow-card),
+      inset 0 0 0 1px rgba(170, 152, 120, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 5px 6px;
+    color: var(--card-ink-black);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, opacity 0.28s ease;
+  }
+
+  .playing-card.red {
+    color: var(--card-ink-red);
+  }
+
+  .playing-card::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 7px;
+    border: 1px solid rgba(180, 162, 128, 0.18);
+    pointer-events: none;
+  }
+
+  .playing-card.turn-card {
+    box-shadow:
+      var(--shadow-card),
+      0 0 0 1.5px rgba(228, 190, 115, 0.52),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  .playing-card.river-deal {
+    animation: riverFlipIn 0.52s cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
+  }
+
+  @keyframes riverFlipIn {
+    0% {
+      transform: translateY(-18px) rotateY(90deg) scale(0.92);
+      opacity: 0.2;
+    }
+    55% {
+      transform: translateY(-4px) rotateY(-8deg) scale(1.04);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(0) rotateY(0deg) scale(1);
+      opacity: 1;
+    }
+  }
+
+  .playing-card.winning-highlight {
+    transform: translateY(-7px) scale(1.04);
+    box-shadow:
+      0 14px 28px rgba(0, 0, 0, 0.55),
+      0 0 0 2.5px var(--brass-bright),
+      0 0 22px rgba(235, 208, 150, 0.55);
+    z-index: 4;
+  }
+
+  .playing-card.showdown-dim {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+
+  .card-corner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: fit-content;
+    line-height: 0.92;
+    z-index: 2;
+  }
+
+  .card-corner.bottom {
+    align-self: flex-end;
+    transform: rotate(180deg);
+  }
+
+  .card-rank {
+    font-family: "Segoe UI", "PingFang SC", -apple-system, sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.05em;
+  }
+
+  .card-suit-sm {
+    width: 12px;
+    height: 12px;
+    margin-top: 2px;
+  }
+
+  .card-center-art {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .card-center-art svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .card-center-art.court svg {
+    width: 42px;
+    height: 42px;
+  }
+
+  .card-tag-badge {
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: rgba(228, 190, 115, 0.72);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  /* ===================== SEATS & PLAYER PODS ===================== */
+  .seats-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .seat {
+    position: absolute;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: opacity 0.3s ease, filter 0.3s ease;
+  }
+
+  /* Desktop 6-Max Coordinates around the stadium table */
+  .seat-1 { left: 10%; top: 73%; transform: translate(-50%, -50%); } /* 阿哲 BTN */
+  .seat-2 { left: 15%; top: 15%; transform: translate(-50%, -50%); } /* Mia SB */
+  .seat-3 { left: 50%; top: 2%;  transform: translate(-50%, -50%); } /* 大熊 BB */
+  .seat-4 { left: 85%; top: 15%; transform: translate(-50%, -50%); } /* 小七 UTG */
+  .seat-5 { left: 90%; top: 73%; transform: translate(-50%, -50%); } /* Leo HJ (上家) */
+
+  .player-pod {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px 7px 7px;
+    min-width: 154px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(22, 32, 29, 0.94), rgba(12, 18, 16, 0.96));
+    border: 1px solid rgba(228, 190, 115, 0.22);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 245, 220, 0.08);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease, opacity 0.25s ease;
+  }
+
+  .seat.is-folded .player-pod {
+    opacity: 0.58;
+    border-color: rgba(255, 255, 255, 0.08);
+    filter: saturate(0.55);
+  }
+
+  .seat.is-acting .player-pod {
+    border-color: rgba(235, 208, 150, 0.82);
+    box-shadow:
+      0 12px 26px rgba(0, 0, 0, 0.58),
+      0 0 0 2px rgba(235, 208, 150, 0.26),
+      0 0 24px rgba(228, 190, 115, 0.34);
+  }
+
+  .seat.is-winner .player-pod {
+    border-color: #f3da9b;
+    box-shadow:
+      0 14px 30px rgba(0, 0, 0, 0.6),
+      0 0 0 2px rgba(243, 218, 155, 0.48),
+      0 0 28px rgba(40, 169, 123, 0.42);
+  }
+
+  .avatar-wrap {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    padding: 2px;
+    background: linear-gradient(145deg, rgba(235, 208, 150, 0.65), rgba(112, 85, 36, 0.45));
+    flex-shrink: 0;
+  }
+
+  .seat.is-folded .avatar-wrap {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .avatar-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #182320;
+    display: block;
+  }
+
+  .avatar-inner svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .role-tag {
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 1px 5px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: #1a2623;
+    border: 1px solid rgba(228, 190, 115, 0.45);
+    color: var(--brass-bright);
+    white-space: nowrap;
+  }
+
+  .role-tag.dealer-role {
+    background: linear-gradient(180deg, #f8ecd0, #d4ab5a);
+    color: #1c1306;
+    border-color: #fff3d2;
+  }
+
+  .player-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .player-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .player-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  .player-stack {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--brass-bright);
+  }
+
+  .stack-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #f6e0aa, #b88c3b);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    flex-shrink: 0;
+  }
+
+  .player-status {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    margin-top: 2px;
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .status-bet {
+    background: rgba(226, 155, 56, 0.2);
+    border: 1px solid rgba(226, 155, 56, 0.5);
+    color: #ffd089;
+  }
+
+  .status-check {
+    background: rgba(40, 169, 123, 0.18);
+    border: 1px solid rgba(40, 169, 123, 0.45);
+    color: #8ee8c5;
+  }
+
+  .status-wait {
+    background: rgba(162, 184, 176, 0.14);
+    border: 1px solid rgba(162, 184, 176, 0.26);
+    color: #c7d4cf;
+  }
+
+  .status-fold {
+    background: rgba(120, 130, 126, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #8b9892;
+  }
+
+  .status-think {
+    background: rgba(235, 208, 150, 0.22);
+    border: 1px solid rgba(235, 208, 150, 0.62);
+    color: #fff2cc;
+    animation: softPulse 1.1s ease-in-out infinite;
+  }
+
+  .status-win {
+    background: linear-gradient(90deg, rgba(228, 190, 115, 0.32), rgba(40, 169, 123, 0.32));
+    border: 1px solid #f0d394;
+    color: #fff8e2;
+  }
+
+  @keyframes softPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  /* Opponent Hole Cards (Secret Backs or Showdown Reveal — Zero Overlap With Text) */
+  .opp-cards {
+    position: absolute;
+    top: -22px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* Top-Center Seat (大熊): cards tucked neatly to the right outside the pod */
+  .seat-3 .opp-cards {
+    top: 50%;
+    bottom: auto;
+    right: -36px;
+    transform: translateY(-50%);
+    z-index: 2;
+  }
+
+  .mini-card-back {
+    width: 24px;
+    height: 34px;
+    border-radius: 4px;
+    background: linear-gradient(145deg, #173c36 0%, #0d2622 100%);
+    border: 1.5px solid #efe6d2;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .mini-card-back::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: 2px;
+    border: 1px solid rgba(228, 190, 115, 0.55);
+    background:
+      repeating-linear-gradient(45deg, rgba(228, 190, 115, 0.16) 0 2px, transparent 2px 5px),
+      repeating-linear-gradient(-45deg, rgba(228, 190, 115, 0.16) 0 2px, transparent 2px 5px);
+  }
+
+  .mini-card-back:first-child {
+    transform: rotate(-8deg) translateX(4px);
+  }
+
+  .mini-card-back:last-child {
+    transform: rotate(7deg) translateX(-3px);
+  }
+
+  /* Showdown Revealed Opponent Cards */
+  .opp-cards.revealed {
+    top: -42px;
+    right: 8px;
+    gap: 3px;
+    z-index: 6;
+  }
+
+  .seat-3 .opp-cards.revealed {
+    top: 50%;
+    bottom: auto;
+    right: -76px;
+    transform: translateY(-50%);
+    z-index: 6;
+  }
+
+  .mini-face-card {
+    width: 34px;
+    height: 46px;
+    border-radius: 5px;
+    background: linear-gradient(160deg, #fdfaf3, #eee5d2);
+    border: 1px solid rgba(175, 155, 118, 0.6);
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--card-ink-black);
+    font-weight: 800;
+    font-size: 13px;
+    line-height: 1;
+    animation: revealPop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+  }
+
+  .mini-face-card.red {
+    color: var(--card-ink-red);
+  }
+
+  .mini-face-card svg {
+    width: 13px;
+    height: 13px;
+    margin-top: 2px;
+  }
+
+  .mini-face-card.winning-highlight {
+    box-shadow: 0 0 0 2px var(--brass-bright), 0 0 14px rgba(235, 208, 150, 0.65);
+    transform: translateY(-3px);
+  }
+
+  @keyframes revealPop {
+    0% { transform: scale(0.75) rotateY(70deg); opacity: 0; }
+    100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+  }
+
+  /* Dealer Button Puck on the Felt */
+  .dealer-puck {
+    position: absolute;
+    left: 20%;
+    top: 66%;
+    transform: translate(-50%, -50%);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fffaf0 0%, #ead9b3 68%, #b9934c 100%);
+    border: 2px solid #8c6927;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: #211608;
+    z-index: 8;
+    pointer-events: none;
+  }
+
+  /* Street Bet Chips Placed Inside Felt */
+  .bet-spots-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 8;
+  }
+
+  .bet-spot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px 3px 5px;
+    border-radius: 999px;
+    background: rgba(7, 19, 16, 0.84);
+    border: 1px solid rgba(228, 190, 115, 0.48);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    scale: 0.85;
+    transition: opacity 0.26s ease, scale 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  .bet-spot.visible {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .bet-spot-amount {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--brass-bright);
+  }
+
+  /* Bet spot positions inside the felt ring (zero overlap with center cards) */
+  .bet-spot-0 { left: 50%; top: 75%; }  /* Hero */
+  .bet-spot-1 { left: 25%; top: 67%; }  /* 阿哲 */
+  .bet-spot-2 { left: 27%; top: 29%; }  /* Mia */
+  .bet-spot-3 { left: 50%; top: 22%; }  /* 大熊 */
+  .bet-spot-4 { left: 73%; top: 29%; }  /* 小七 */
+  .bet-spot-5 { left: 76%; top: 67%; }  /* Leo (上家 120) */
+
+  /* Flying chip animation element */
+  .flying-chip {
+    position: fixed;
+    z-index: 60;
+    pointer-events: none;
+    transition: transform 0.42s cubic-bezier(0.22, 0.85, 0.32, 1), opacity 0.42s ease;
+  }
+
+  /* ===================== HERO SEAT (BOTTOM CENTER) ===================== */
+  .hero-seat {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 16%);
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    z-index: 14;
+    pointer-events: auto;
+  }
+
+  .hero-cards-fan {
+    display: flex;
+    align-items: center;
+    position: relative;
+    padding: 0 4px;
+  }
+
+  .hero-card-wrap {
+    width: var(--hero-card-w);
+    height: var(--hero-card-h);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+  }
+
+  .hero-card-wrap:first-child {
+    transform: rotate(-4.5deg) translateX(4px);
+    z-index: 1;
+  }
+
+  .hero-card-wrap:last-child {
+    transform: rotate(4.5deg) translateX(-4px) translateY(2px);
+    z-index: 2;
+  }
+
+  .hero-cards-fan:hover .hero-card-wrap:first-child {
+    transform: rotate(-6.5deg) translateX(2px) translateY(-6px);
+  }
+
+  .hero-cards-fan:hover .hero-card-wrap:last-child {
+    transform: rotate(6.5deg) translateX(-2px) translateY(-6px);
+  }
+
+  .hero-seat.is-folded .hero-card-wrap {
+    opacity: 0.42;
+    filter: grayscale(0.55);
+  }
+
+  .hero-seat.is-folded .hero-card-wrap:first-child {
+    transform: rotate(-2deg) translateX(12px) translateY(8px) scale(0.92);
+  }
+
+  .hero-seat.is-folded .hero-card-wrap:last-child {
+    transform: rotate(2deg) translateX(-12px) translateY(8px) scale(0.92);
+  }
+
+  .hero-card-wrap .playing-card {
+    box-shadow:
+      0 12px 26px rgba(0, 0, 0, 0.58),
+      0 0 0 1px rgba(235, 208, 150, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  }
+
+  .hero-seat.is-hero-turn .hero-card-wrap .playing-card {
+    box-shadow:
+      0 14px 28px rgba(0, 0, 0, 0.62),
+      0 0 0 1.5px rgba(235, 208, 150, 0.78),
+      0 0 22px rgba(228, 190, 115, 0.24);
+  }
+
+  .hero-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px 8px 9px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(22, 34, 30, 0.96), rgba(11, 18, 16, 0.98));
+    border: 1px solid rgba(228, 190, 115, 0.48);
+    box-shadow:
+      0 12px 26px rgba(0, 0, 0, 0.56),
+      0 0 20px rgba(228, 190, 115, 0.16),
+      inset 0 1px 0 rgba(255, 244, 214, 0.14);
+    margin-bottom: 4px;
+    min-width: 196px;
+  }
+
+  .hero-seat.is-hero-turn .hero-badge {
+    border-color: rgba(242, 214, 152, 0.82);
+    box-shadow:
+      0 12px 28px rgba(0, 0, 0, 0.6),
+      0 0 0 2px rgba(228, 190, 115, 0.22),
+      0 0 26px rgba(228, 190, 115, 0.28);
+  }
+
+  .hero-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .hero-top-line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .hero-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .hero-turn-tag {
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    background: linear-gradient(180deg, #f2d594, #c59843);
+    color: #1a1205;
+    letter-spacing: 0.03em;
+  }
+
+  .hero-turn-tag.waiting {
+    background: rgba(162, 184, 176, 0.18);
+    color: #c2d0ca;
+  }
+
+  .hero-turn-tag.folded {
+    background: rgba(180, 62, 70, 0.22);
+    color: #f0a4a9;
+  }
+
+  .hero-turn-tag.won {
+    background: linear-gradient(180deg, #3fd09c, #1d8a63);
+    color: #061c14;
+  }
+
+  .hero-stack-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .hero-stack-val {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--brass-bright);
+  }
+
+  .hero-street-bet {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .hero-hand-strength {
+    font-size: 11px;
+    color: #8ee8c5;
+    font-weight: 500;
+    margin-top: 1px;
+  }
+
+  /* ===================== BOTTOM ACTION DOCK ===================== */
+  .action-dock {
+    position: relative;
+    z-index: 25;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 20px 14px;
+    background: linear-gradient(180deg, rgba(9, 14, 13, 0.25) 0%, rgba(8, 13, 12, 0.96) 28%, #070b0a 100%);
+    border-top: 1px solid rgba(228, 190, 115, 0.14);
+  }
+
+  .dock-inner {
+    width: 100%;
+    max-width: 980px;
+    min-width: 0;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  /* Left/Top of dock: Raise sizing controls */
+  .raise-controls {
+    flex: 1.15;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: rgba(16, 25, 22, 0.85);
+    border: 1px solid rgba(228, 190, 115, 0.16);
+    transition: opacity 0.2s ease;
+  }
+
+  .raise-controls.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .quick-bets {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .quick-pill {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 28px;
+    padding: 0 5px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(228, 190, 115, 0.2);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: all 0.15s ease;
+  }
+
+  .quick-pill:hover {
+    background: rgba(228, 190, 115, 0.15);
+    border-color: rgba(228, 190, 115, 0.5);
+    color: var(--brass-bright);
+  }
+
+  .quick-pill.active {
+    background: linear-gradient(180deg, rgba(228, 190, 115, 0.28), rgba(164, 122, 46, 0.24));
+    border-color: var(--brass-bright);
+    color: #fff6dc;
+    box-shadow: 0 0 12px rgba(228, 190, 115, 0.18);
+  }
+
+  .quick-pill:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .step-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(228, 190, 115, 0.25);
+    color: var(--brass-bright);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+
+  .step-btn:hover {
+    background: rgba(228, 190, 115, 0.18);
+  }
+
+  .step-btn:active {
+    transform: scale(0.94);
+  }
+
+  .raise-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--brass-main) 0%, var(--brass-main) var(--pct, 0%), rgba(255, 255, 255, 0.14) var(--pct, 0%), rgba(255, 255, 255, 0.14) 100%);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .raise-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff4d6 0%, #e0b765 55%, #9c7228 100%);
+    border: 2px solid #1b1408;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(235, 208, 150, 0.35);
+    cursor: grab;
+    transition: transform 0.12s ease;
+  }
+
+  .raise-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+  }
+
+  .raise-slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff4d6 0%, #e0b765 55%, #9c7228 100%);
+    border: 2px solid #1b1408;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+    cursor: grab;
+  }
+
+  .raise-readout {
+    min-width: 68px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 8px;
+    background: rgba(8, 14, 12, 0.9);
+    border: 1px solid rgba(228, 190, 115, 0.36);
+    color: var(--brass-bright);
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* Primary Action Buttons */
+  .action-buttons {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 0.78fr 1.1fr 1.22fr;
+    gap: 10px;
+  }
+
+  .act-btn {
+    height: 62px;
+    padding: 0 14px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    transition: transform 0.14s ease, filter 0.16s ease, box-shadow 0.18s ease, opacity 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .act-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 50% 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent);
+    pointer-events: none;
+  }
+
+  .act-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.07);
+  }
+
+  .act-btn:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .act-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .act-label {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .act-sub {
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.92;
+  }
+
+  .btn-fold {
+    background: linear-gradient(180deg, #3c2225 0%, #261416 100%);
+    border-color: rgba(201, 74, 84, 0.42);
+    color: #f3c6ca;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.36);
+  }
+
+  .btn-call {
+    background: linear-gradient(180deg, #249b70 0%, #156d4e 100%);
+    border-color: rgba(120, 232, 188, 0.48);
+    color: #f4fff9;
+    box-shadow: 0 8px 20px rgba(20, 115, 82, 0.38);
+  }
+
+  .btn-raise {
+    background: linear-gradient(180deg, #e2ba6a 0%, #b58431 100%);
+    border-color: rgba(255, 237, 186, 0.65);
+    color: #1c1305;
+    box-shadow: 0 8px 22px rgba(196, 146, 56, 0.36);
+  }
+
+  .btn-raise .act-sub {
+    color: #2f1f07;
+  }
+
+  /* Result Bar (replaces action controls cleanly after hand completes) */
+  .result-dock {
+    display: none;
+    max-width: 980px;
+    margin: 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 16px;
+    border-radius: 16px;
+    background: linear-gradient(90deg, rgba(22, 46, 38, 0.92), rgba(16, 26, 23, 0.94));
+    border: 1px solid rgba(235, 208, 150, 0.48);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+
+  .result-dock.active {
+    display: flex;
+    animation: slideUpFade 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  @keyframes slideUpFade {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .result-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #f3d796, #b38330);
+    color: #1c1306;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(228, 190, 115, 0.32);
+  }
+
+  .result-badge.loss {
+    background: linear-gradient(145deg, #4b3437, #2b1d1f);
+    color: #e9c2c6;
+    box-shadow: none;
+  }
+
+  .result-text-col {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .result-headline {
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff6de;
+  }
+
+  .result-detail {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .result-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .btn-reset-demo {
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #e8c274 0%, #b98934 100%);
+    border: 1px solid #fae4ad;
+    color: #1c1305;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 6px 18px rgba(202, 152, 60, 0.34);
+    transition: transform 0.14s ease, filter 0.16s ease;
+  }
+
+  .btn-reset-demo:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+  }
+
+  .btn-view-log {
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(228, 190, 115, 0.3);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.16s ease;
+  }
+
+  .btn-view-log:hover {
+    background: rgba(228, 190, 115, 0.14);
+  }
+
+  /* ===================== MODALS & DRAWERS ===================== */
+  .overlay-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(4, 8, 7, 0.72);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .overlay-backdrop.open {
+    display: flex;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .modal-card {
+    width: 100%;
+    max-width: 440px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #14201d 0%, #0d1513 100%);
+    border: 1px solid rgba(228, 190, 115, 0.36);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .modal-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .demo-notice-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(226, 155, 56, 0.16);
+    border: 1px solid rgba(226, 155, 56, 0.42);
+    color: #ffd38f;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .modal-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .modal-close:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--text-primary);
+  }
+
+  .invite-hero-box {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(7, 13, 11, 0.65);
+    border: 1px solid rgba(228, 190, 115, 0.22);
+  }
+
+  .invite-qr {
+    width: 82px;
+    height: 82px;
+    border-radius: 10px;
+    background: #faf5e8;
+    padding: 6px;
+    flex-shrink: 0;
+  }
+
+  .invite-code-block {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .invite-code-label {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .invite-code-val {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--brass-bright);
+  }
+
+  .invite-meta-line {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .invite-link-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .invite-link-input {
+    flex: 1;
+    height: 38px;
+    padding: 0 11px;
+    border-radius: 10px;
+    background: rgba(6, 11, 10, 0.85);
+    border: 1px solid rgba(228, 190, 115, 0.24);
+    color: var(--text-secondary);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    outline: none;
+  }
+
+  .invite-btn-primary {
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #e6bf70, #b88832);
+    border: 1px solid #f7e0a8;
+    color: #1c1305;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .invite-btn-secondary {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(228, 190, 115, 0.24);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .invite-btn-secondary:hover {
+    background: rgba(228, 190, 115, 0.14);
+  }
+
+  .invite-roster {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .roster-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 12px;
+  }
+
+  .roster-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-jade);
+    display: inline-block;
+    margin-right: 6px;
+  }
+
+  .invite-footer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .toggle-switch {
+    width: 34px;
+    height: 18px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    position: relative;
+    transition: background 0.2s ease;
+  }
+
+  .toggle-switch.on {
+    background: var(--accent-jade);
+  }
+
+  .toggle-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.2s ease;
+  }
+
+  .toggle-switch.on::after {
+    transform: translateX(16px);
+  }
+
+  /* Hand History Drawer */
+  .log-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(360px, 92vw);
+    z-index: 85;
+    background: linear-gradient(180deg, #131e1b 0%, #0b1210 100%);
+    border-left: 1px solid rgba(228, 190, 115, 0.3);
+    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.6);
+    transform: translateX(100%);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .log-drawer.open {
+    transform: translateX(0);
+  }
+
+  .log-header {
+    padding: 16px 18px;
+    border-bottom: 1px solid rgba(228, 190, 115, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .log-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .log-group-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-gold);
+    letter-spacing: 0.06em;
+    padding: 4px 0 2px;
+    border-bottom: 1px solid rgba(228, 190, 115, 0.14);
+  }
+
+  .log-entry {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    padding: 3px 0;
+  }
+
+  .log-entry strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .log-entry .log-amt {
+    color: var(--brass-bright);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Toast Notification */
+  .toast {
+    position: fixed;
+    top: 62px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 95;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(15, 26, 22, 0.96);
+    border: 1px solid rgba(228, 190, 115, 0.55);
+    color: var(--brass-bright);
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ===================== NARROW DESKTOP / TABLET (<= 960px, e.g. 728px wide) ===================== */
+  @media (max-width: 960px) {
+    :root {
+      --comm-w: 62px;
+      --comm-h: 88px;
+      --hero-card-w: 64px;
+      --hero-card-h: 90px;
+    }
+
+    .top-hud {
+      padding: 8px 14px 4px;
+      min-height: 44px;
+    }
+
+    .room-sub {
+      display: none;
+    }
+
+    .hud-btn {
+      height: 31px;
+      padding: 0 10px;
+      font-size: 11px;
+    }
+
+    .hud-btn-icon {
+      width: 31px;
+      padding: 0;
+    }
+
+    .table-arena {
+      padding: 28px 16px 26px;
+    }
+
+    .table-stage {
+      width: 100%;
+      height: min(460px, 100%);
+    }
+
+    .poker-table {
+      width: 88%;
+      height: 80%;
+      padding: 14px;
+      border-radius: 200px;
+    }
+
+    .poker-table::before {
+      border-radius: 194px;
+    }
+
+    .table-brass-ring {
+      border-radius: 186px;
+    }
+
+    .table-felt {
+      border-radius: 183px;
+    }
+
+    .felt-line {
+      inset: 16px 20px;
+      border-radius: 168px;
+    }
+
+    .player-pod {
+      min-width: 128px;
+      padding: 6px 9px 6px 6px;
+      gap: 7px;
+      border-radius: 14px;
+    }
+
+    .avatar-wrap {
+      width: 38px;
+      height: 38px;
+    }
+
+    .player-name {
+      font-size: 12px;
+    }
+
+    .player-stack {
+      font-size: 12px;
+    }
+
+    .player-status {
+      font-size: 10px;
+      padding: 1px 6px;
+    }
+
+    .seat-1 { left: 11%; top: 75%; }
+    .seat-2 { left: 14%; top: 14%; }
+    .seat-3 { left: 50%; top: 2%; }
+    .seat-4 { left: 86%; top: 14%; }
+    .seat-5 { left: 89%; top: 75%; }
+
+    .dealer-puck {
+      left: 22%;
+      top: 67%;
+      width: 24px;
+      height: 24px;
+      font-size: 10px;
+    }
+
+    .bet-spot-5 { left: 74%; top: 69%; }
+    .bet-spot-1 { left: 26%; top: 69%; }
+    .bet-spot-0 { left: 50%; top: 77%; }
+
+    .card-rank {
+      font-size: 15px;
+    }
+
+    .card-suit-sm {
+      width: 10px;
+      height: 10px;
+    }
+
+    .card-center-art svg {
+      width: 26px;
+      height: 26px;
+    }
+
+    .card-center-art.court svg {
+      width: 34px;
+      height: 34px;
+    }
+
+    .community-row {
+      gap: 7px;
+    }
+
+    .hero-seat {
+      transform: translate(-50%, 24%);
+      gap: 10px;
+    }
+
+    .hero-badge {
+      padding: 6px 11px 6px 7px;
+      min-width: 170px;
+      gap: 8px;
+    }
+
+    .hero-stack-val {
+      font-size: 15px;
+    }
+
+    .action-dock {
+      padding: 8px 14px 12px;
+    }
+
+    .dock-inner {
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .raise-controls {
+      width: 100%;
+      padding: 7px 10px;
+      gap: 6px;
+    }
+
+    .action-buttons {
+      width: 100%;
+      gap: 8px;
+    }
+
+    .act-btn {
+      height: 50px;
+      border-radius: 12px;
+    }
+
+    .act-label {
+      font-size: 14px;
+    }
+
+    .act-sub {
+      font-size: 11px;
+    }
+  }
+
+  /* ===================== MOBILE PORTRAIT (<= 560px, e.g. 390x844) ===================== */
+  @media (max-width: 560px) {
+    :root {
+      --comm-w: 47px;
+      --comm-h: 67px;
+      --hero-card-w: 56px;
+      --hero-card-h: 80px;
+    }
+
+    .top-hud {
+      padding: 6px 8px 4px;
+      gap: 5px;
+      min-height: 42px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .hud-left {
+      gap: 4px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .room-seal {
+      display: none;
+    }
+
+    .meta-strip {
+      padding: 4px 8px;
+      gap: 4px;
+      font-size: 10.5px;
+    }
+
+    .meta-blinds-prefix {
+      display: none;
+    }
+
+    .street-pill {
+      padding: 1px 6px;
+      font-size: 10px;
+    }
+
+    .hud-right {
+      gap: 4px;
+    }
+
+    .hud-btn {
+      height: 29px;
+      padding: 0 8px;
+      font-size: 11px;
+      gap: 4px;
+    }
+
+    .hud-btn .btn-text-hide-xs {
+      display: none;
+    }
+
+    .hud-btn-icon {
+      width: 29px;
+      padding: 0;
+    }
+
+    .hud-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Upright Vertical Stadium Table on Mobile Portrait */
+    .table-arena {
+      padding: 6px 6px 4px;
+      align-items: stretch;
+      overflow: hidden;
+    }
+
+    .table-stage {
+      width: 100%;
+      height: 100%;
+      max-height: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .poker-table {
+      position: absolute;
+      top: 24px;
+      bottom: 92px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 42px);
+      max-width: 332px;
+      height: auto;
+      padding: 10px;
+      border-radius: 152px / 142px;
+    }
+
+    .poker-table::before {
+      inset: 4px;
+      border-radius: 147px / 137px;
+    }
+
+    .table-brass-ring {
+      border-radius: 142px / 132px;
+      padding: 2.5px;
+    }
+
+    .table-felt {
+      border-radius: 139px / 129px;
+    }
+
+    .felt-line {
+      inset: 13px 15px;
+      border-radius: 126px / 116px;
+    }
+
+    .felt-watermark {
+      width: 150px;
+      height: 92px;
+      font-size: 11px;
+    }
+
+    .felt-watermark svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    /* Center Pot + Community Cards occupy the full uncluttered middle band */
+    .board-center {
+      top: 43%;
+      gap: 8px;
+      width: calc(100% - 20px);
+    }
+
+    .pot-capsule {
+      padding: 4px 10px 4px 7px;
+      gap: 5px;
+      max-width: 100%;
+    }
+
+    .pot-label {
+      font-size: 10px;
+    }
+
+    .pot-amount {
+      font-size: 15px;
+    }
+
+    .pot-note {
+      font-size: 9.5px;
+      padding-left: 5px;
+    }
+
+    .community-row {
+      gap: 4px;
+    }
+
+    .playing-card {
+      border-radius: 7px;
+      padding: 3px 4px;
+    }
+
+    .playing-card::before {
+      inset: 2px;
+      border-radius: 5px;
+    }
+
+    .card-placeholder {
+      border-radius: 7px;
+      font-size: 10px;
+      gap: 2px;
+    }
+
+    .card-placeholder svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .card-rank {
+      font-size: 13px;
+    }
+
+    .card-suit-sm {
+      width: 9px;
+      height: 9px;
+      margin-top: 1px;
+    }
+
+    .card-corner.bottom {
+      display: none;
+    }
+
+    .card-center-art svg {
+      width: 21px;
+      height: 21px;
+    }
+
+    .card-center-art.court svg {
+      width: 26px;
+      height: 26px;
+    }
+
+    .board-status {
+      font-size: 10.5px;
+      padding: 2px 9px;
+      max-width: 92%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Compact Mobile Opponent Pods placed cleanly above & below community band */
+    .player-pod {
+      min-width: 102px;
+      padding: 4px 7px 4px 5px;
+      gap: 5px;
+      border-radius: 12px;
+    }
+
+    .avatar-wrap {
+      width: 30px;
+      height: 30px;
+    }
+
+    .role-tag {
+      font-size: 8px;
+      padding: 0 4px;
+      bottom: -3px;
+    }
+
+    .player-name {
+      font-size: 11px;
+    }
+
+    .player-stack {
+      font-size: 11px;
+    }
+
+    .stack-dot {
+      width: 6px;
+      height: 6px;
+    }
+
+    .player-status {
+      font-size: 9.5px;
+      padding: 1px 5px;
+    }
+
+    .opp-cards {
+      top: -17px;
+      right: 6px;
+      z-index: -1;
+    }
+
+    .seat-3 .opp-cards {
+      top: 50%;
+      right: -28px;
+      transform: translateY(-50%);
+      z-index: 2;
+    }
+
+    .mini-card-back {
+      width: 17px;
+      height: 24px;
+      border-width: 1px;
+    }
+
+    .opp-cards.revealed {
+      top: -32px;
+      right: 2px;
+      z-index: 6;
+    }
+
+    .seat-3 .opp-cards.revealed {
+      top: 50%;
+      right: -56px;
+      transform: translateY(-50%);
+      z-index: 6;
+    }
+
+    .mini-face-card {
+      width: 24px;
+      height: 34px;
+      font-size: 10.5px;
+    }
+
+    .mini-face-card svg {
+      width: 9px;
+      height: 9px;
+    }
+
+    /* Exact Zero-Overlap Portrait Positions */
+    .seat-3 { left: 50%; top: 24px; transform: translate(-50%, -44%); }
+    .seat-2 { left: 2px; top: 96px; transform: none; }
+    .seat-4 { left: auto; right: 2px; top: 96px; transform: none; }
+    .seat-1 { left: 2px; top: auto; bottom: 106px; transform: none; }
+    .seat-5 { left: auto; right: 2px; top: auto; bottom: 106px; transform: none; }
+
+    .dealer-puck {
+      left: 112px;
+      top: auto;
+      bottom: 122px;
+      transform: none;
+      width: 22px;
+      height: 22px;
+      font-size: 9.5px;
+    }
+
+    /* Bet spots positioned cleanly inside felt without touching cards or seats */
+    .bet-spot {
+      padding: 2px 7px 2px 4px;
+      gap: 4px;
+    }
+
+    .bet-spot-amount {
+      font-size: 11px;
+    }
+
+    .bet-spot-3 { left: 50%; top: 74px; }
+    .bet-spot-2 { left: 32%; top: 130px; }
+    .bet-spot-4 { left: 68%; top: 130px; }
+    .bet-spot-1 { left: 33%; top: auto; bottom: 186px; transform: translate(-50%, 0); }
+    .bet-spot-5 { left: 67%; top: auto; bottom: 186px; transform: translate(-50%, 0); }
+    .bet-spot-0 { left: 50%; top: auto; bottom: 112px; transform: translate(-50%, 0); }
+
+    /* Hero Bottom Center Strip on Mobile (Dedicated Row Below Table Rim) */
+    .hero-seat {
+      position: absolute;
+      left: 50%;
+      bottom: 2px;
+      transform: translateX(-50%);
+      width: calc(100% - 4px);
+      max-width: 374px;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hero-badge {
+      margin-bottom: 0;
+      padding: 6px 9px 6px 6px;
+      min-width: 0;
+      flex: 1;
+      max-width: 214px;
+      border-radius: 13px;
+    }
+
+    .hero-name {
+      font-size: 12.5px;
+    }
+
+    .hero-stack-val {
+      font-size: 14.5px;
+    }
+
+    .hero-street-bet,
+    .hero-hand-strength {
+      font-size: 10px;
+    }
+
+    .hero-card-wrap .card-rank {
+      font-size: 14px;
+    }
+
+    .hero-card-wrap .card-suit-sm {
+      width: 10px;
+      height: 10px;
+    }
+
+    .hero-card-wrap .card-center-art.court svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    /* Mobile Action Dock */
+    .action-dock {
+      padding: 7px 8px 10px;
+    }
+
+    .dock-inner {
+      gap: 6px;
+    }
+
+    .raise-controls {
+      padding: 6px 7px;
+      gap: 6px;
+      border-radius: 12px;
+    }
+
+    .quick-bets {
+      gap: 4px;
+    }
+
+    .quick-pill {
+      height: 27px;
+      padding: 0 2px;
+      font-size: 10.5px;
+      border-radius: 7px;
+      gap: 0;
+    }
+
+    .quick-pill .qp-val {
+      display: none;
+    }
+
+    .step-btn {
+      width: 26px;
+      height: 26px;
+      font-size: 15px;
+    }
+
+    .raise-readout {
+      min-width: 54px;
+      height: 26px;
+      font-size: 12px;
+      padding: 0 6px;
+    }
+
+    .action-buttons {
+      grid-template-columns: 0.72fr 1.06fr 1.22fr;
+      gap: 6px;
+    }
+
+    .act-btn {
+      height: 48px;
+      padding: 0 5px;
+      border-radius: 11px;
+    }
+
+    .act-label {
+      font-size: 13px;
+    }
+
+    .act-sub {
+      font-size: 10.5px;
+    }
+
+    .result-dock {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 10px 12px;
+      gap: 10px;
+    }
+
+    .result-headline {
+      font-size: 14px;
+    }
+
+    .result-actions {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+    }
+
+    .btn-reset-demo,
+    .btn-view-log {
+      height: 40px;
+      justify-content: center;
+      font-size: 13px;
+      padding: 0 10px;
+    }
+  }
+
+  /* Short landscape viewport safety (e.g. 728x660) */
+  @media (max-height: 700px) and (min-width: 561px) {
+    :root {
+      --comm-w: 56px;
+      --comm-h: 80px;
+      --hero-card-w: 58px;
+      --hero-card-h: 82px;
+    }
+    .table-arena {
+      padding: 20px 16px 18px;
+    }
+    .act-btn {
+      height: 46px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="room-bg" aria-hidden="true"></div>
+
+<div class="app-shell">
+  <!-- TOP HUD BAR -->
+  <header class="top-hud">
+    <div class="hud-left">
+      <div class="room-seal">
+        <span class="seal-mark">翠</span>
+        <span class="room-title">翠阁夜局</span>
+        <span class="room-sub">六人无限注好友局</span>
+      </div>
+      <div class="meta-strip tnum" aria-label="牌局信息">
+        <span>第 18 手</span>
+        <span class="meta-dot"></span>
+        <span><span class="meta-blinds-prefix">盲注 </span>10/20</span>
+        <span class="meta-dot"></span>
+        <span class="street-pill" id="hudStreet">转牌圈</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button type="button" class="hud-btn hud-btn-invite" id="btnInvite" aria-label="邀请好友">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <line x1="19" y1="8" x2="19" y2="14"/>
+          <line x1="22" y1="11" x2="16" y2="11"/>
+        </svg>
+        <span>邀请好友</span>
+      </button>
+
+      <button type="button" class="hud-btn" id="btnLog" aria-label="查看牌局记录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="8" y1="13" x2="16" y2="13"/>
+          <line x1="8" y1="17" x2="13" y2="17"/>
+        </svg>
+        <span class="btn-text-hide-xs">牌局记录</span>
+      </button>
+
+      <button type="button" class="hud-btn" id="btnTopReset" aria-label="重置演示局">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/>
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+        </svg>
+        <span class="btn-text-hide-xs">重置本局</span>
+      </button>
+
+      <button type="button" class="hud-btn hud-btn-icon" id="btnSound" aria-label="切换音效" title="音效开关">
+        <svg id="iconSoundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <svg id="iconSoundOff" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <line x1="23" y1="9" x2="17" y2="15"/>
+          <line x1="17" y1="9" x2="23" y2="15"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN TABLE ARENA -->
+  <main class="table-arena">
+    <div class="table-stage" id="tableStage">
+      <!-- Luxury Poker Table -->
+      <div class="poker-table" aria-label="德州扑克牌桌">
+        <div class="table-brass-ring">
+          <div class="table-felt">
+            <div class="felt-texture"></div>
+            <div class="felt-line"></div>
+            <div class="felt-watermark" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="currentColor">
+                <path d="M32 6C24 18 10 26 10 38c0 7.5 6 12.5 12.5 12.5 4.2 0 7.3-2 9.5-5.2 2.2 3.2 5.3 5.2 9.5 5.2C48 50.5 54 45.5 54 38 54 26 40 18 32 6zm-3 42.5c-.5 4.5-2.5 7.8-6 9.5h18c-3.5-1.7-5.5-5-6-9.5h-6z"/>
+              </svg>
+              <span>拾捌 · 翠阁</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dealer Puck on Felt near 阿哲 (Seat 1) -->
+      <div class="dealer-puck" id="dealerPuck" title="庄家位：阿哲">庄</div>
+
+      <!-- Center Pot + 5 Community Cards + Status -->
+      <section class="board-center" aria-label="底池与公共牌">
+        <div class="pot-capsule" id="potCapsule">
+          <span class="pot-chips-ico" id="potChipsIcon" aria-hidden="true"></span>
+          <div class="pot-text-group">
+            <span class="pot-label">总底池</span>
+            <span class="pot-amount tnum" id="potAmount">860</span>
+            <span class="pot-note tnum" id="potNote">含上家下注 120</span>
+          </div>
+        </div>
+
+        <div class="community-row" id="communityRow" aria-label="公共牌"></div>
+
+        <div class="board-status" id="boardStatus" role="status" aria-live="polite">
+          <span class="board-status-dot"></span>
+          <span id="boardStatusText">Leo 下注 120 · 轮到你行动</span>
+        </div>
+      </section>
+
+      <!-- Bet Chips Inside the Felt -->
+      <div class="bet-spots-layer" id="betSpotsLayer">
+        <div class="bet-spot bet-spot-0" id="betSpot-0"><span class="bet-chip-svg"></span><span class="bet-spot-amount tnum">0</span></div>
+        <div class="bet-spot bet-spot-1" id="betSpot-1"><span class="bet-chip-svg"></span><span class="bet-spot-amount tnum">0</span></div>
+        <div class="bet-spot bet-spot-2" id="betSpot-2"><span class="bet-chip-svg"></span><span class="bet-spot-amount tnum">0</span></div>
+        <div class="bet-spot bet-spot-3" id="betSpot-3"><span class="bet-chip-svg"></span><span class="bet-spot-amount tnum">0</span></div>
+        <div class="bet-spot bet-spot-4" id="betSpot-4"><span class="bet-chip-svg"></span><span class="bet-spot-amount tnum">0</span></div>
+        <div class="bet-spot bet-spot-5" id="betSpot-5"><span class="bet-chip-svg"></span><span class="bet-spot-amount tnum">0</span></div>
+      </div>
+
+      <!-- 5 Opponent Seats -->
+      <div class="seats-layer" id="seatsLayer"></div>
+
+      <!-- Hero Seat (Bottom Center) -->
+      <section class="hero-seat is-hero-turn" id="heroSeat" aria-label="你的手牌与筹码">
+        <div class="hero-cards-fan" id="heroCardsFan"></div>
+        <div class="hero-badge">
+          <div class="avatar-wrap">
+            <span class="avatar-inner" id="heroAvatar"></span>
+            <span class="role-tag">你</span>
+          </div>
+          <div class="hero-meta">
+            <div class="hero-top-line">
+              <span class="hero-name">你</span>
+              <span class="hero-turn-tag" id="heroTurnTag">轮到你</span>
+            </div>
+            <div class="hero-stack-row tnum">
+              <span class="hero-stack-val" id="heroStackVal">1,840</span>
+              <span class="hero-street-bet" id="heroStreetBet">本轮未投入</span>
+            </div>
+            <div class="hero-hand-strength" id="heroHandStrength">A高 · 坚果同花听牌</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- BOTTOM ACTION CONSOLE -->
+  <footer class="action-dock">
+    <div class="dock-inner" id="actionControls">
+      <div class="raise-controls" id="raiseControls">
+        <div class="quick-bets" id="quickBets"></div>
+        <div class="slider-row">
+          <button type="button" class="step-btn" id="btnRaiseMinus" aria-label="减少加注额">−</button>
+          <input type="range" class="raise-slider" id="raiseSlider" min="240" max="1840" step="10" value="240" aria-label="调整加注金额">
+          <button type="button" class="step-btn" id="btnRaisePlus" aria-label="增加加注额">+</button>
+          <span class="raise-readout tnum" id="raiseReadout">240</span>
+        </div>
+      </div>
+
+      <div class="action-buttons">
+        <button type="button" class="act-btn btn-fold" id="btnFold">
+          <span class="act-label">弃牌</span>
+          <span class="act-sub">放弃本手</span>
+        </button>
+
+        <button type="button" class="act-btn btn-call" id="btnCall">
+          <span class="act-label" id="btnCallLabel">跟注</span>
+          <span class="act-sub tnum" id="btnCallSub">120</span>
+        </button>
+
+        <button type="button" class="act-btn btn-raise" id="btnRaise">
+          <span class="act-label" id="btnRaiseLabel">加注到</span>
+          <span class="act-sub tnum" id="btnRaiseSub">240</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Post-hand Result Bar -->
+    <div class="result-dock" id="resultDock">
+      <div class="result-summary">
+        <div class="result-badge" id="resultBadge">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/>
+          </svg>
+        </div>
+        <div class="result-text-col">
+          <div class="result-headline tnum" id="resultHeadline">本手已结算</div>
+          <div class="result-detail" id="resultDetail">点击重置演示局可重新体验转牌圈决策</div>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button type="button" class="btn-reset-demo" id="btnResetDemo">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"/>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+          </svg>
+          <span>重置演示局</span>
+        </button>
+        <button type="button" class="btn-view-log" id="btnResultLog">牌局复盘</button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- FRIEND INVITE MODAL (Local Demo Explicitly Labeled) -->
+<div class="overlay-backdrop" id="inviteModal" role="dialog" aria-modal="true" aria-labelledby="inviteTitle">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <h2 class="modal-title" id="inviteTitle">邀请好友入座 · 翠阁夜局</h2>
+        <div class="demo-notice-pill">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <span>本地演示 · 无真实联机</span>
+        </div>
+      </div>
+      <button type="button" class="modal-close" id="btnCloseInvite" aria-label="关闭">×</button>
+    </div>
+
+    <div class="invite-hero-box">
+      <div class="invite-qr" id="inviteQrBox" aria-label="本地演示房号二维码"></div>
+      <div class="invite-code-block">
+        <span class="invite-code-label">好友房口令（虚拟筹码局）</span>
+        <span class="invite-code-val tnum" id="roomCodeVal">JY-8842</span>
+        <span class="invite-meta-line">六人无限注 · 盲注 10/20 · 已入座 6/6</span>
+      </div>
+    </div>
+
+    <div class="invite-link-row">
+      <input type="text" class="invite-link-input" id="inviteLinkInput" readonly value="https://cuige-table.local/room/JY-8842">
+      <button type="button" class="invite-btn-primary" id="btnCopyInvite">复制邀请</button>
+    </div>
+
+    <div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:7px;">当前牌桌席位（本地演示成员）</div>
+      <div class="invite-roster" id="inviteRoster"></div>
+    </div>
+
+    <div class="invite-footer-row">
+      <label class="toggle-label" id="spectatorToggleWrap">
+        <span class="toggle-switch on" id="spectatorSwitch" role="switch" aria-checked="true" tabindex="0"></span>
+        <span>允许好友旁观（本地演示）</span>
+      </label>
+      <button type="button" class="invite-btn-secondary" id="btnRefreshCode">换新房号</button>
+    </div>
+  </div>
+</div>
+
+<!-- HAND HISTORY DRAWER -->
+<div class="overlay-backdrop" id="logBackdrop" style="justify-content:flex-end;padding:0;"></div>
+<aside class="log-drawer" id="logDrawer" aria-label="第 18 手牌局记录">
+  <div class="log-header">
+    <div>
+      <div class="modal-title" style="font-size:15px;">第 18 手 · 牌局记录</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">六人无限注 · 盲注 10/20 · 庄家：阿哲</div>
+    </div>
+    <button type="button" class="modal-close" id="btnCloseLog" aria-label="关闭记录">×</button>
+  </div>
+  <div class="log-body" id="logBody"></div>
+</aside>
+
+<!-- TOAST -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     1. ART ASSETS: INLINE SVG SUITS, COURT MEDALLIONS, CHIPS, AVATARS
+     ========================================================= */
+  const SUIT_META = {
+    S: { symbol: '♠', color: 'black', cn: '黑桃' },
+    H: { symbol: '♥', color: 'red',   cn: '红桃' },
+    C: { symbol: '♣', color: 'black', cn: '梅花' },
+    D: { symbol: '♦', color: 'red',   cn: '方块' }
+  };
+
+  function suitSvg(suit, cls = '') {
+    const paths = {
+      S: '<path d="M12 2C9.2 6.2 4 9.5 4 14c0 2.9 2.2 4.8 4.7 4.8 1.6 0 2.8-.8 3.3-1.9.5 1.1 1.7 1.9 3.3 1.9 2.5 0 4.7-1.9 4.7-4.8 0-4.5-5.2-7.8-8-12zm-1.1 15.8c-.2 1.7-1 3-2.4 3.7h7c-1.4-.7-2.2-2-2.4-3.7h-2.2z"/>',
+      H: '<path d="M12 21.2C11.4 20.7 3.5 14.8 3.5 9.2 3.5 5.8 6 3.5 9 3.5c1.8 0 3.2.9 3 2.5.1-1.6 1.5-2.5 3-2.5 3 0 5.5 2.3 5.5 5.7 0 5.6-7.9 11.5-8.5 12z"/>',
+      C: '<path d="M12 2.8a3.8 3.8 0 0 0-3.8 3.8c0 1.2.6 2.3 1.4 3A3.9 3.9 0 0 0 4 13.1a3.9 3.9 0 0 0 3.9 3.9c1.4 0 2.6-.7 3.3-1.8-.2 2.2-1 4-2.7 5.3h7c-1.7-1.3-2.5-3.1-2.7-5.3.7 1.1 1.9 1.8 3.3 1.8a3.9 3.9 0 0 0 3.9-3.9 3.9 3.9 0 0 0-5.6-3.5c.8-.7 1.4-1.8 1.4-3A3.8 3.8 0 0 0 12 2.8z"/>',
+      D: '<path d="M12 2.2L4.2 12 12 21.8 19.8 12 12 2.2z"/>'
+    };
+    return `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${paths[suit]}</svg>`;
+  }
+
+  function centerArtSvg(rank, suit) {
+    if (rank === 'A' && suit === 'S') {
+      return `
+        <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+          <circle cx="24" cy="24" r="21" fill="none" stroke="rgba(182,146,72,0.45)" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+          <path d="M24 7C18.8 15 10 21 10 29c0 5.2 4 8.6 8.5 8.6 2.8 0 4.8-1.4 5.5-3.3.7 1.9 2.7 3.3 5.5 3.3 4.5 0 8.5-3.4 8.5-8.6 0-8-8.8-14-14-22zm-1.8 27.6c-.4 3-1.8 5.2-4.4 6.4h12.4c-2.6-1.2-4-3.4-4.4-6.4h-3.6z"/>
+          <path d="M24 15.5l2.2 5.4 5.3 1.5-4.3 3.4 1.1 5.2-4.3-2.8-4.3 2.8 1.1-5.2-4.3-3.4 5.3-1.5z" fill="#e8c87a" opacity="0.9"/>
+        </svg>`;
+    }
+    if (rank === 'K' || rank === 'Q' || rank === 'J') {
+      const crownPath = rank === 'K'
+        ? '<path d="M11 22l3.5-8 5.5 5 4-7 4 7 5.5-5 3.5 8z" fill="#cfa34b" stroke="currentColor" stroke-width="1.2"/>'
+        : rank === 'Q'
+        ? '<path d="M12 22l2-8 5 4.5L24 11l5 7.5 5-4.5 2 8z" fill="#d9af58" stroke="currentColor" stroke-width="1.2"/><circle cx="24" cy="10" r="1.8" fill="#c42733"/>'
+        : '<path d="M14 21l4-7 6 3 6-3 4 7z" fill="#c8a255" stroke="currentColor" stroke-width="1.2"/>';
+      return `
+        <svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+          <rect x="7" y="7" width="34" height="34" rx="6" fill="none" stroke="rgba(182,146,72,0.42)" stroke-width="1.2"/>
+          ${crownPath}
+          <g transform="translate(15 23) scale(0.75)">${suitSvg(suit).replace(/<svg[^>]*>|<\/svg>/g, '')}</g>
+        </svg>`;
+    }
+    return suitSvg(suit);
+  }
+
+  function renderPlayingCard(card, extraClass = '') {
+    const isRed = SUIT_META[card.s].color === 'red';
+    const isCourt = card.r === 'A' || card.r === 'K' || card.r === 'Q' || card.r === 'J';
+    return `
+      <div class="playing-card ${isRed ? 'red' : ''} ${extraClass}" data-card="${card.r}${card.s}" aria-label="${SUIT_META[card.s].cn}${card.r}">
+        <div class="card-corner">
+          <span class="card-rank">${card.r}</span>
+          ${suitSvg(card.s, 'card-suit-sm')}
+        </div>
+        <div class="card-center-art ${isCourt ? 'court' : ''}">
+          ${centerArtSvg(card.r, card.s)}
+        </div>
+        <div class="card-corner bottom" aria-hidden="true">
+          <span class="card-rank">${card.r}</span>
+          ${suitSvg(card.s, 'card-suit-sm')}
+        </div>
+      </div>`;
+  }
+
+  function renderChipStackSvg(amount) {
+    const count = amount >= 800 ? 4 : amount >= 250 ? 3 : amount >= 100 ? 2 : 1;
+    const colors = amount >= 800
+      ? ['#cfa34c', '#7c2b3b', '#20262a', '#247c5d']
+      : amount >= 250
+      ? ['#7c2b3b', '#20262a', '#cfa34c']
+      : ['#20262a', '#c4404a'];
+    let chips = '';
+    for (let i = 0; i < count; i++) {
+      const y = 16 - i * 3.4;
+      const fill = colors[i % colors.length];
+      chips += `
+        <g transform="translate(0 ${y - 8})">
+          <ellipse cx="11" cy="11.5" rx="9" ry="4.4" fill="rgba(0,0,0,0.45)"/>
+          <ellipse cx="11" cy="10" rx="9" ry="4.4" fill="${fill}" stroke="#f3e5c4" stroke-width="1"/>
+          <ellipse cx="11" cy="10" rx="5.2" ry="2.2" fill="none" stroke="rgba(255,244,216,0.65)" stroke-width="0.9" stroke-dasharray="2.4 1.8"/>
+        </g>`;
+    }
+    return `<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">${chips}</svg>`;
+  }
+
+  /* Bespoke Stylized Character Portraits (Inline SVG) */
+  const AVATARS = {
+    hero: `
+      <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="avHeroBg" cx="35%" cy="25%" r="75%">
+            <stop offset="0%" stop-color="#2b6b56"/><stop offset="100%" stop-color="#10251e"/>
+          </radialGradient>
+        </defs>
+        <rect width="80" height="80" fill="url(#avHeroBg)"/>
+        <path d="M16 80c3-17 13-25 24-25s21 8 24 25z" fill="#182b26"/>
+        <path d="M31 56l9 13 9-13" fill="#e5c176" opacity="0.88"/>
+        <circle cx="40" cy="35" r="15" fill="#efc3a1"/>
+        <path d="M24 33c1-13 9-18 17-18 10 0 16 6 16 18-3-5-8-8-15-8-8 0-14 3-18 8z" fill="#1c2026"/>
+        <circle cx="34.5" cy="36" r="1.7" fill="#1a1d22"/>
+        <circle cx="45.5" cy="36" r="1.7" fill="#1a1d22"/>
+        <path d="M36 43c2.5 2 5.5 2 8 0" fill="none" stroke="#9e5a47" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`,
+    azhe: `
+      <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="avAzhe" cx="35%" cy="25%" r="75%">
+            <stop offset="0%" stop-color="#3a5248"/><stop offset="100%" stop-color="#16211d"/>
+          </radialGradient>
+        </defs>
+        <rect width="80" height="80" fill="url(#avAzhe)"/>
+        <path d="M14 80c4-16 14-24 26-24s22 8 26 24z" fill="#46583e"/>
+        <rect x="33" y="48" width="14" height="12" rx="4" fill="#d9ae8d"/>
+        <circle cx="40" cy="35" r="15" fill="#ecc09e"/>
+        <path d="M24 34c0-13 8-20 17-20 10 0 17 6 16 19-4-6-10-9-17-9-6 0-12 3-16 10z" fill="#232226"/>
+        <!-- Round gold glasses -->
+        <circle cx="33.5" cy="36" r="4.8" fill="rgba(255,248,230,0.12)" stroke="#d9b264" stroke-width="1.5"/>
+        <circle cx="46.5" cy="36" r="4.8" fill="rgba(255,248,230,0.12)" stroke="#d9b264" stroke-width="1.5"/>
+        <line x1="38.3" y1="36" x2="41.7" y2="36" stroke="#d9b264" stroke-width="1.4"/>
+        <circle cx="33.5" cy="36" r="1.4" fill="#1b1c20"/>
+        <circle cx="46.5" cy="36" r="1.4" fill="#1b1c20"/>
+        <path d="M36 43.5c3 1.6 6 1.2 8.5-.6" fill="none" stroke="#995b49" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>`,
+    mia: `
+      <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="avMia" cx="35%" cy="25%" r="75%">
+            <stop offset="0%" stop-color="#5c313f"/><stop offset="100%" stop-color="#221118"/>
+          </radialGradient>
+        </defs>
+        <rect width="80" height="80" fill="url(#avMia)"/>
+        <path d="M21 36c0-14 8-22 19-22s19 8 19 22v16c0 3-3 5-5 5H26c-2 0-5-2-5-5V36z" fill="#1f171b"/>
+        <path d="M16 80c3-15 12-23 24-23s21 8 24 23z" fill="#82293d"/>
+        <circle cx="40" cy="36" r="13.8" fill="#f4cdb0"/>
+        <path d="M25 32c4-8 10-12 19-12 5 0 9 2 11 6-6-2-12-2-18 1-5 2-9 4-12 5z" fill="#1f171b"/>
+        <circle cx="25.5" cy="43" r="2.2" fill="#f7e6c4"/>
+        <circle cx="54.5" cy="43" r="2.2" fill="#f7e6c4"/>
+        <circle cx="35" cy="36.5" r="1.6" fill="#1b1619"/>
+        <circle cx="45" cy="36.5" r="1.6" fill="#1b1619"/>
+        <path d="M36.5 43c2.2 1.8 4.8 1.8 7 0" fill="none" stroke="#b94857" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`,
+    daxiong: `
+      <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="avBear" cx="35%" cy="25%" r="75%">
+            <stop offset="0%" stop-color="#5a452d"/><stop offset="100%" stop-color="#221910"/>
+          </radialGradient>
+        </defs>
+        <rect width="80" height="80" fill="url(#avBear)"/>
+        <path d="M10 80c4-17 15-25 30-25s26 8 30 25z" fill="#6f4128"/>
+        <circle cx="40" cy="37" r="16" fill="#e5b48e"/>
+        <!-- Knit Beanie -->
+        <path d="M23 30c1-11 8-17 17-17s16 6 17 17z" fill="#2d4c45"/>
+        <rect x="22" y="25" width="36" height="6.5" rx="3" fill="#3a6359"/>
+        <!-- Friendly beard -->
+        <path d="M26 40c1 9 6 14 14 14s13-5 14-14c-3 3-8 4-14 4s-11-1-14-4z" fill="#3b281d" opacity="0.9"/>
+        <circle cx="34.5" cy="36.5" r="1.7" fill="#1c1510"/>
+        <circle cx="45.5" cy="36.5" r="1.7" fill="#1c1510"/>
+        <path d="M35.5 44c2.8 2 6.2 2 9 0" fill="none" stroke="#f0c7a8" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`,
+    xiaoqi: `
+      <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="avQi" cx="35%" cy="25%" r="75%">
+            <stop offset="0%" stop-color="#295663"/><stop offset="100%" stop-color="#112228"/>
+          </radialGradient>
+        </defs>
+        <rect width="80" height="80" fill="url(#avQi)"/>
+        <circle cx="40" cy="14" r="8" fill="#28232d"/>
+        <path d="M16 80c3-15 12-23 24-23s21 8 24 23z" fill="#2c7573"/>
+        <circle cx="40" cy="37" r="14" fill="#f5ceb2"/>
+        <path d="M25 35c1-11 7-17 15-17s14 6 15 17c-4-4-9-6-15-6s-11 2-15 6z" fill="#28232d"/>
+        <rect x="46" y="23" width="6" height="2.4" rx="1.2" transform="rotate(20 49 24)" fill="#e8bf6a"/>
+        <circle cx="34.8" cy="37.5" r="1.7" fill="#1c1921"/>
+        <circle cx="45.2" cy="37.5" r="1.7" fill="#1c1921"/>
+        <circle cx="31" cy="41" r="2.2" fill="#ea9393" opacity="0.45"/>
+        <circle cx="49" cy="41" r="2.2" fill="#ea9393" opacity="0.45"/>
+        <path d="M37 43.8c2 1.6 4 1.6 6 0" fill="none" stroke="#b55b5b" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>`,
+    leo: `
+      <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="avLeo" cx="35%" cy="25%" r="75%">
+            <stop offset="0%" stop-color="#4e402a"/><stop offset="100%" stop-color="#181512"/>
+          </radialGradient>
+        </defs>
+        <rect width="80" height="80" fill="url(#avLeo)"/>
+        <path d="M14 80c4-16 14-24 26-24s22 8 26 24z" fill="#21252c"/>
+        <path d="M33 56l7 15 7-15" fill="#e9e2d2"/>
+        <path d="M38 56l2 12 2-12" fill="#9a2f39"/>
+        <circle cx="40" cy="35" r="14.5" fill="#e8ba97"/>
+        <path d="M25 33c1-12 7-18 16-18 8 0 15 5 14 17-3-6-9-9-16-8-6 0-11 3-14 9z" fill="#1d1c20"/>
+        <line x1="31.5" y1="33" x2="37.5" y2="34.2" stroke="#1d1c20" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="48.5" y1="33" x2="42.5" y2="34.2" stroke="#1d1c20" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="34.8" cy="36.8" r="1.6" fill="#18191d"/>
+        <circle cx="45.2" cy="36.8" r="1.6" fill="#18191d"/>
+        <path d="M36 43.6h8" stroke="#935947" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>`
+  };
+
+  /* =========================================================
+     2. WEB AUDIO SYNTHESIZER (PURE LOCAL, ZERO EXTERNAL FILES)
+     ========================================================= */
+  const Sound = (() => {
+    let ctx = null;
+    let enabled = true;
+
+    function ensureCtx() {
+      if (!enabled) return null;
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        ctx = new AudioCtx();
+      }
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function playChip() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      [2650, 4120].forEach((freq, idx) => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.025);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + idx * 0.025 + 0.055);
+        gain.gain.setValueAtTime(0.08, now + idx * 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.025 + 0.06);
+        osc.connect(gain).connect(c.destination);
+        osc.start(now + idx * 0.025);
+        osc.stop(now + idx * 0.025 + 0.065);
+      });
+    }
+
+    function playCard() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const len = Math.floor(c.sampleRate * 0.075);
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+      }
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const filter = c.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400, now);
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      src.connect(filter).connect(gain).connect(c.destination);
+      src.start(now);
+    }
+
+    function playCheck() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      [0, 0.09].forEach(offset => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(165, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(70, now + offset + 0.055);
+        gain.gain.setValueAtTime(0.12, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.06);
+        osc.connect(gain).connect(c.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.065);
+      });
+    }
+
+    function playFold() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(120, now + 0.11);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(gain).connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    function playWin() {
+      const c = ensureCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'sine';
+        const t = now + i * 0.075;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.08, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        osc.connect(gain).connect(c.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+    }
+
+    return {
+      isEnabled: () => enabled,
+      toggle: () => { enabled = !enabled; return enabled; },
+      playChip, playCard, playCheck, playFold, playWin
+    };
+  })();
+
+  /* =========================================================
+     3. REAL 7-CARD TEXAS HOLD'EM HAND EVALUATOR
+     ========================================================= */
+  const RANK_VAL = { '2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'J':11,'Q':12,'K':13,'A':14 };
+  const VAL_LABEL = { 2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A' };
+
+  function evaluate5(cards5) {
+    const vals = cards5.map(c => RANK_VAL[c.r]).sort((a, b) => b - a);
+    const suits = cards5.map(c => c.s);
+    const isFlush = suits.every(s => s === suits[0]);
+
+    const counts = {};
+    vals.forEach(v => { counts[v] = (counts[v] || 0) + 1; });
+    const groups = Object.entries(counts)
+      .map(([v, cnt]) => ({ v: Number(v), cnt }))
+      .sort((a, b) => (b.cnt - a.cnt) || (b.v - a.v));
+
+    const uniqueDesc = [...new Set(vals)];
+    let isStraight = false;
+    let straightHigh = 0;
+    if (uniqueDesc.length === 5) {
+      if (uniqueDesc[0] - uniqueDesc[4] === 4) {
+        isStraight = true;
+        straightHigh = uniqueDesc[0];
+      } else if (uniqueDesc.join(',') === '14,5,4,3,2') {
+        isStraight = true;
+        straightHigh = 5;
+      }
+    }
+
+    let cat = 0;
+    let kickers = [];
+    let name = '';
+    if (isFlush && isStraight) {
+      cat = 8; kickers = [straightHigh];
+      name = straightHigh === 14 ? '皇家同花顺' : `同花顺 (${VAL_LABEL[straightHigh]}高)`;
+    } else if (groups[0].cnt === 4) {
+      cat = 7; kickers = [groups[0].v, groups[1].v];
+      name = `四条 (${VAL_LABEL[groups[0].v]})`;
+    } else if (groups[0].cnt === 3 && groups[1].cnt === 2) {
+      cat = 6; kickers = [groups[0].v, groups[1].v];
+      name = `葫芦 (${VAL_LABEL[groups[0].v]}带${VAL_LABEL[groups[1].v]})`;
+    } else if (isFlush) {
+      cat = 5; kickers = vals;
+      name = `${SUIT_META[suits[0]].cn}同花 (${VAL_LABEL[vals[0]]}高)`;
+    } else if (isStraight) {
+      cat = 4; kickers = [straightHigh];
+      name = `顺子 (${VAL_LABEL[straightHigh]}高)`;
+    } else if (groups[0].cnt === 3) {
+      cat = 3; kickers = [groups[0].v, groups[1].v, groups[2].v];
+      name = `三条 (${VAL_LABEL[groups[0].v]})`;
+    } else if (groups[0].cnt === 2 && groups[1].cnt === 2) {
+      cat = 2; kickers = [groups[0].v, groups[1].v, groups[2].v];
+      name = `两对 (${VAL_LABEL[groups[0].v]}、${VAL_LABEL[groups[1].v]})`;
+    } else if (groups[0].cnt === 2) {
+      cat = 1; kickers = [groups[0].v, groups[1].v, groups[2].v, groups[3].v];
+      name = `一对 (${VAL_LABEL[groups[0].v]})`;
+    } else {
+      cat = 0; kickers = vals;
+      name = `高牌 (${VAL_LABEL[vals[0]]})`;
+    }
+
+    const score = cat * 1e10 +
+      (kickers[0] || 0) * 1e8 +
+      (kickers[1] || 0) * 1e6 +
+      (kickers[2] || 0) * 1e4 +
+      (kickers[3] || 0) * 1e2 +
+      (kickers[4] || 0);
+
+    return { cat, score, name, cards: cards5 };
+  }
+
+  function evaluateBestHand(allCards) {
+    const n = allCards.length;
+    let best = null;
+    for (let a = 0; a < n - 4; a++) {
+      for (let b = a + 1; b < n - 3; b++) {
+        for (let c = b + 1; c < n - 2; c++) {
+          for (let d = c + 1; d < n - 1; d++) {
+            for (let e = d + 1; e < n; e++) {
+              const res = evaluate5([allCards[a], allCards[b], allCards[c], allCards[d], allCards[e]]);
+              if (!best || res.score > best.score) best = res;
+            }
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  function describeHeroStrength(hole, board) {
+    const all = [...hole, ...board];
+    const best = evaluateBestHand(all);
+    if (board.length === 4) {
+      const spades = all.filter(c => c.s === 'S').length;
+      if (best.cat === 0 && spades === 4 && hole.some(c => c.r === 'A' && c.s === 'S')) {
+        return 'A高 · 坚果同花听牌';
+      }
+    }
+    if (best.cat === 5 && hole.some(c => c.r === 'A' && c.s === 'S')) {
+      return `${best.name} · 坚果牌`;
+    }
+    return best.name;
+  }
+
+  /* =========================================================
+     4. UNIFIED HAND #18 INITIAL SCENARIO & STATE ENGINE
+     ========================================================= */
+  const RIVER_CARD = { r: '7', s: 'S' };
+  const fmt = n => Number(n).toLocaleString('en-US');
+
+  function createInitialState() {
+    return {
+      handNo: 18,
+      sb: 10,
+      bb: 20,
+      street: 'turn', // 'turn' | 'river' | 'showdown' | 'ended'
+      board: [
+        { r: 'Q', s: 'S' },
+        { r: '9', s: 'H' },
+        { r: '4', s: 'C' },
+        { r: '2', s: 'S' }
+      ],
+      pot: 860, // Includes Leo's 120 Turn bet (740 entering Turn + 120)
+      settledPot: 0,
+      potNote: '含上家下注 120',
+      currentBet: 120,
+      lastRaiseIncrement: 120,
+      heroTurn: true,
+      busy: false,
+      actingSeat: 0,
+      winnerSeats: [],
+      winningCardIds: new Set(),
+      showdownRevealed: false,
+      statusText: 'Leo 下注 120 · 轮到你行动',
+      result: null,
+      players: [
+        {
+          id: 0, name: '你', isHero: true, avatar: 'hero', role: 'CO', isDealer: false,
+          stack: 1840, streetBet: 0, folded: false, allIn: false,
+          statusText: '轮到你', statusType: 'think',
+          cards: [{ r: 'A', s: 'S' }, { r: 'K', s: 'S' }]
+        },
+        {
+          id: 1, name: '阿哲', isHero: false, avatar: 'azhe', role: '庄家', isDealer: true,
+          stack: 2120, streetBet: 0, folded: false, allIn: false,
+          statusText: '待行动', statusType: 'wait',
+          cards: [{ r: 'A', s: 'H' }, { r: '8', s: 'C' }]
+        },
+        {
+          id: 2, name: 'Mia', isHero: false, avatar: 'mia', role: '小盲', isDealer: false,
+          stack: 1680, streetBet: 0, folded: true, allIn: false,
+          statusText: '已弃牌', statusType: 'fold',
+          cards: [{ r: 'K', s: 'D' }, { r: '6', s: 'D' }]
+        },
+        {
+          id: 3, name: '大熊', isHero: false, avatar: 'daxiong', role: '大盲', isDealer: false,
+          stack: 2490, streetBet: 0, folded: false, allIn: false,
+          statusText: '已过牌', statusType: 'check',
+          cards: [{ r: 'J', s: 'H' }, { r: '10', s: 'D' }]
+        },
+        {
+          id: 4, name: '小七', isHero: false, avatar: 'xiaoqi', role: '', isDealer: false,
+          stack: 1920, streetBet: 0, folded: true, allIn: false,
+          statusText: '已弃牌', statusType: 'fold',
+          cards: [{ r: '7', s: 'C' }, { r: '5', s: 'H' }]
+        },
+        {
+          id: 5, name: 'Leo', isHero: false, avatar: 'leo', role: '上家', isDealer: false,
+          stack: 1960, streetBet: 120, folded: false, allIn: false,
+          statusText: '下注 120', statusType: 'bet',
+          cards: [{ r: 'Q', s: 'D' }, { r: '9', s: 'D' }]
+        }
+      ],
+      logs: [
+        { group: '翻牌前 · 盲注 10/20', actor: 'Mia / 大熊', action: '下小盲 10、大盲 20', amount: '30' },
+        { group: '翻牌前 · 盲注 10/20', actor: '小七', action: '弃牌', amount: '' },
+        { group: '翻牌前 · 盲注 10/20', actor: 'Leo', action: '加注至 60', amount: '60' },
+        { group: '翻牌前 · 盲注 10/20', actor: '你、阿哲、Mia、大熊', action: '依次跟注（五人底池）', amount: '底池 300' },
+        { group: '翻牌圈 · Q♠ 9♥ 4♣', actor: 'Mia、大熊', action: '过牌', amount: '' },
+        { group: '翻牌圈 · Q♠ 9♥ 4♣', actor: 'Leo', action: '持续下注 110', amount: '110' },
+        { group: '翻牌圈 · Q♠ 9♥ 4♣', actor: '你、阿哲、大熊', action: '跟注 110（Mia 弃牌）', amount: '底池 740' },
+        { group: '转牌圈 · 2♠', actor: '大熊', action: '过牌', amount: '' },
+        { group: '转牌圈 · 2♠', actor: 'Leo', action: '下注 120', amount: '底池 860' }
+      ]
+    };
+  }
+
+  let state = createInitialState();
+  let runToken = 0; // Cancels pending async animations cleanly on reset
+  let raiseAmount = 240;
+
+  /* DOM References */
+  const elHudStreet = document.getElementById('hudStreet');
+  const elPotAmount = document.getElementById('potAmount');
+  const elPotNote = document.getElementById('potNote');
+  const elPotChipsIcon = document.getElementById('potChipsIcon');
+  const elCommunityRow = document.getElementById('communityRow');
+  const elBoardStatus = document.getElementById('boardStatus');
+  const elBoardStatusText = document.getElementById('boardStatusText');
+  const elSeatsLayer = document.getElementById('seatsLayer');
+  const elHeroSeat = document.getElementById('heroSeat');
+  const elHeroCardsFan = document.getElementById('heroCardsFan');
+  const elHeroAvatar = document.getElementById('heroAvatar');
+  const elHeroTurnTag = document.getElementById('heroTurnTag');
+  const elHeroStackVal = document.getElementById('heroStackVal');
+  const elHeroStreetBet = document.getElementById('heroStreetBet');
+  const elHeroHandStrength = document.getElementById('heroHandStrength');
+
+  const elActionControls = document.getElementById('actionControls');
+  const elRaiseControls = document.getElementById('raiseControls');
+  const elQuickBets = document.getElementById('quickBets');
+  const elRaiseSlider = document.getElementById('raiseSlider');
+  const elRaiseReadout = document.getElementById('raiseReadout');
+  const elBtnRaiseMinus = document.getElementById('btnRaiseMinus');
+  const elBtnRaisePlus = document.getElementById('btnRaisePlus');
+  const elBtnFold = document.getElementById('btnFold');
+  const elBtnCall = document.getElementById('btnCall');
+  const elBtnCallLabel = document.getElementById('btnCallLabel');
+  const elBtnCallSub = document.getElementById('btnCallSub');
+  const elBtnRaise = document.getElementById('btnRaise');
+  const elBtnRaiseLabel = document.getElementById('btnRaiseLabel');
+  const elBtnRaiseSub = document.getElementById('btnRaiseSub');
+
+  const elResultDock = document.getElementById('resultDock');
+  const elResultBadge = document.getElementById('resultBadge');
+  const elResultHeadline = document.getElementById('resultHeadline');
+  const elResultDetail = document.getElementById('resultDetail');
+
+  const elInviteModal = document.getElementById('inviteModal');
+  const elLogDrawer = document.getElementById('logDrawer');
+  const elLogBackdrop = document.getElementById('logBackdrop');
+  const elLogBody = document.getElementById('logBody');
+  const elToast = document.getElementById('toast');
+
+  elHeroAvatar.innerHTML = AVATARS.hero;
+
+  /* Helper: Cancellable Delay */
+  function wait(ms, token) {
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        if (token !== runToken) reject(new Error('cancelled'));
+        else resolve();
+      }, ms);
+    });
+  }
+
+  /* Toast */
+  let toastTimer = null;
+  function showToast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => elToast.classList.remove('show'), 2200);
+  }
+
+  /* Chip Flight Visual Effect */
+  function animateChipFlight(fromEl, toEl, amount) {
+    if (!fromEl || !toEl) return;
+    const r1 = fromEl.getBoundingClientRect();
+    const r2 = toEl.getBoundingClientRect();
+    if (!r1.width || !r2.width) return;
+
+    const chip = document.createElement('div');
+    chip.className = 'flying-chip';
+    chip.innerHTML = renderChipStackSvg(amount);
+    const startX = r1.left + r1.width / 2 - 11;
+    const startY = r1.top + r1.height / 2 - 11;
+    const dx = (r2.left + r2.width / 2 - 11) - startX;
+    const dy = (r2.top + r2.height / 2 - 11) - startY;
+
+    chip.style.left = `${startX}px`;
+    chip.style.top = `${startY}px`;
+    document.body.appendChild(chip);
+
+    requestAnimationFrame(() => {
+      chip.style.transform = `translate(${dx}px, ${dy}px) scale(0.92)`;
+      chip.style.opacity = '0.88';
+    });
+
+    setTimeout(() => chip.remove(), 440);
+  }
+
+  /* =========================================================
+     5. RENDERING ENGINE
+     ========================================================= */
+  function getRaiseBounds() {
+    const hero = state.players[0];
+    const toCall = Math.max(0, state.currentBet - hero.streetBet);
+    const maxTotal = hero.streetBet + hero.stack;
+    const minTotal = state.currentBet === 0
+      ? Math.min(state.bb, maxTotal)
+      : Math.min(state.currentBet + state.lastRaiseIncrement, maxTotal);
+    const canRaise = hero.stack > toCall && maxTotal >= minTotal;
+    return { toCall, minTotal, maxTotal, canRaise };
+  }
+
+  function buildQuickPresets() {
+    const { toCall, minTotal, maxTotal } = getRaiseBounds();
+    const hero = state.players[0];
+    const round10 = v => Math.max(minTotal, Math.min(maxTotal, Math.round(v / 10) * 10));
+
+    if (state.currentBet === 0) {
+      // First to bet on River
+      const p33 = round10(state.pot / 3);
+      const p50 = round10(state.pot * 0.5);
+      const p75 = round10(state.pot * 0.75);
+      const p100 = round10(state.pot);
+      return [
+        { label: '1/3池', val: p33 },
+        { label: '半池', val: p50 },
+        { label: '3/4池', val: p75 },
+        { label: '满池', val: p100 },
+        { label: '全下', val: maxTotal }
+      ];
+    }
+
+    // Facing a bet (NLHE pot-raise formula: currentBet + fraction*(pot + toCall))
+    const potAfterCall = state.pot + toCall;
+    const halfPotRaise = round10(state.currentBet + 0.5 * potAfterCall);
+    const fullPotRaise = round10(state.currentBet + potAfterCall);
+    const threeX = round10(state.currentBet * 3);
+
+    const list = [
+      { label: `最小`, val: minTotal },
+      { label: '3倍', val: threeX },
+      { label: '半池', val: halfPotRaise },
+      { label: '满池', val: fullPotRaise },
+      { label: '全下', val: maxTotal }
+    ];
+
+    // Deduplicate identical values gracefully if stack is short
+    const seen = new Set();
+    return list.filter(item => {
+      if (item.val === maxTotal && item.label !== '全下') return false;
+      if (seen.has(item.val)) return false;
+      seen.add(item.val);
+      return true;
+    });
+  }
+
+  function renderCommunity(animateRiver = false) {
+    let html = '';
+    for (let i = 0; i < 5; i++) {
+      const c = state.board[i];
+      if (c) {
+        const key = `${c.r}${c.s}`;
+        let cls = '';
+        if (i === 3 && state.street === 'turn') cls += ' turn-card';
+        if (i === 4 && animateRiver) cls += ' river-deal';
+        if (state.winningCardIds.size > 0) {
+          cls += state.winningCardIds.has(key) ? ' winning-highlight' : ' showdown-dim';
+        }
+        html += `<div class="card-slot">${renderPlayingCard(c, cls)}</div>`;
+      } else {
+        html += `
+          <div class="card-slot">
+            <div class="card-placeholder" aria-label="河牌未发">
+              ${suitSvg('S')}
+              <span>河牌</span>
+            </div>
+          </div>`;
+      }
+    }
+    elCommunityRow.innerHTML = html;
+  }
+
+  function renderSeats() {
+    let html = '';
+    for (let i = 1; i <= 5; i++) {
+      const p = state.players[i];
+      const classes = ['seat', `seat-${i}`];
+      if (p.folded) classes.push('is-folded');
+      if (state.actingSeat === i) classes.push('is-acting');
+      if (state.winnerSeats.includes(i)) classes.push('is-winner');
+
+      let oppCardsHtml = '';
+      if (!p.folded) {
+        if (state.showdownRevealed) {
+          oppCardsHtml = `
+            <div class="opp-cards revealed">
+              ${p.cards.map(c => {
+                const key = `${c.r}${c.s}`;
+                const hi = state.winningCardIds.has(key) ? 'winning-highlight' : '';
+                const red = SUIT_META[c.s].color === 'red' ? 'red' : '';
+                return `<div class="mini-face-card ${red} ${hi}"><span>${c.r}</span>${suitSvg(c.s)}</div>`;
+              }).join('')}
+            </div>`;
+        } else {
+          oppCardsHtml = `
+            <div class="opp-cards" aria-hidden="true">
+              <div class="mini-card-back"></div>
+              <div class="mini-card-back"></div>
+            </div>`;
+        }
+      }
+
+      const roleBadge = p.role
+        ? `<span class="role-tag ${p.isDealer ? 'dealer-role' : ''}">${p.role}</span>`
+        : '';
+
+      html += `
+        <div class="${classes.join(' ')}" id="seat-${i}" data-seat="${i}">
+          <div class="player-pod">
+            ${oppCardsHtml}
+            <div class="avatar-wrap">
+              <span class="avatar-inner">${AVATARS[p.avatar]}</span>
+              ${roleBadge}
+            </div>
+            <div class="player-info">
+              <div class="player-name-row">
+                <span class="player-name">${p.name}</span>
+              </div>
+              <div class="player-stack tnum">
+                <span class="stack-dot"></span>
+                <span>${fmt(p.stack)}</span>
+              </div>
+              <span class="player-status status-${p.statusType}">${p.statusText}</span>
+            </div>
+          </div>
+        </div>`;
+    }
+    elSeatsLayer.innerHTML = html;
+  }
+
+  function renderBetSpots() {
+    state.players.forEach((p, idx) => {
+      const spot = document.getElementById(`betSpot-${idx}`);
+      if (!spot) return;
+      if (p.streetBet > 0) {
+        spot.querySelector('.bet-chip-svg').innerHTML = renderChipStackSvg(p.streetBet);
+        spot.querySelector('.bet-spot-amount').textContent = fmt(p.streetBet);
+        spot.classList.add('visible');
+      } else {
+        spot.classList.remove('visible');
+      }
+    });
+  }
+
+  function renderHero() {
+    const hero = state.players[0];
+    elHeroSeat.classList.toggle('is-folded', hero.folded);
+    elHeroSeat.classList.toggle('is-hero-turn', state.heroTurn && !state.busy && !state.result);
+
+    elHeroCardsFan.innerHTML = hero.cards.map(c => {
+      const key = `${c.r}${c.s}`;
+      let cls = '';
+      if (state.winningCardIds.size > 0 && !hero.folded) {
+        cls = state.winningCardIds.has(key) ? 'winning-highlight' : 'showdown-dim';
+      }
+      return `<div class="hero-card-wrap">${renderPlayingCard(c, cls)}</div>`;
+    }).join('');
+
+    elHeroStackVal.textContent = fmt(hero.stack);
+    if (state.result) {
+      elHeroStreetBet.textContent = state.result.heroWon ? '本手已派彩' : '本手已结束';
+    } else {
+      elHeroStreetBet.textContent = hero.streetBet > 0 ? `本轮已投 ${fmt(hero.streetBet)}` : '本轮未投入';
+    }
+    elHeroHandStrength.textContent = hero.folded ? '已弃牌退出本手' : describeHeroStrength(hero.cards, state.board);
+
+    elHeroTurnTag.className = 'hero-turn-tag';
+    if (state.winnerSeats.includes(0)) {
+      elHeroTurnTag.textContent = '本手获胜';
+      elHeroTurnTag.classList.add('won');
+    } else if (hero.folded) {
+      elHeroTurnTag.textContent = '已弃牌';
+      elHeroTurnTag.classList.add('folded');
+    } else if (hero.allIn) {
+      elHeroTurnTag.textContent = '已全下';
+    } else if (state.heroTurn && !state.busy && !state.result) {
+      elHeroTurnTag.textContent = '轮到你';
+    } else {
+      elHeroTurnTag.textContent = hero.statusText || '等待中';
+      elHeroTurnTag.classList.add('waiting');
+    }
+  }
+
+  function renderPotAndHud() {
+    const streetNames = { turn: '转牌圈', river: '河牌圈', showdown: '摊牌结算', ended: '本手结束' };
+    elHudStreet.textContent = streetNames[state.street] || '转牌圈';
+    const potLabelEl = document.querySelector('.pot-label');
+    if (state.result && state.settledPot > 0) {
+      potLabelEl.textContent = '已派彩底池';
+      elPotAmount.textContent = fmt(state.settledPot);
+      elPotChipsIcon.innerHTML = renderChipStackSvg(state.settledPot);
+    } else {
+      potLabelEl.textContent = '总底池';
+      elPotAmount.textContent = fmt(state.pot);
+      elPotChipsIcon.innerHTML = renderChipStackSvg(Math.max(state.pot, 100));
+    }
+
+    if (state.potNote) {
+      elPotNote.textContent = state.potNote;
+      elPotNote.style.display = 'inline';
+    } else {
+      elPotNote.style.display = 'none';
+    }
+
+    elBoardStatusText.textContent = state.statusText;
+    elBoardStatus.classList.toggle('win', state.winnerSeats.includes(0));
+  }
+
+  function syncRaiseSliderUI() {
+    const { minTotal, maxTotal, canRaise } = getRaiseBounds();
+    if (!canRaise) {
+      elRaiseControls.classList.add('disabled');
+      return;
+    }
+
+    raiseAmount = Math.max(minTotal, Math.min(maxTotal, Math.round(raiseAmount / 10) * 10));
+    elRaiseSlider.min = String(minTotal);
+    elRaiseSlider.max = String(maxTotal);
+    elRaiseSlider.step = '10';
+    elRaiseSlider.value = String(raiseAmount);
+
+    const pct = maxTotal > minTotal ? ((raiseAmount - minTotal) / (maxTotal - minTotal)) * 100 : 100;
+    elRaiseSlider.style.setProperty('--pct', `${pct.toFixed(1)}%`);
+    elRaiseReadout.textContent = fmt(raiseAmount);
+
+    const isAllIn = raiseAmount >= maxTotal;
+    if (isAllIn) {
+      elBtnRaiseLabel.textContent = '全下';
+      elBtnRaiseSub.textContent = fmt(maxTotal);
+    } else if (state.currentBet === 0) {
+      elBtnRaiseLabel.textContent = '下注';
+      elBtnRaiseSub.textContent = fmt(raiseAmount);
+    } else {
+      elBtnRaiseLabel.textContent = '加注到';
+      elBtnRaiseSub.textContent = fmt(raiseAmount);
+    }
+
+    elBtnRaiseMinus.disabled = raiseAmount <= minTotal;
+    elBtnRaisePlus.disabled = raiseAmount >= maxTotal;
+
+    // Highlight matching quick pill
+    elQuickBets.querySelectorAll('.quick-pill').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.val) === raiseAmount);
+    });
+  }
+
+  function renderDock() {
+    if (state.result) {
+      elActionControls.style.display = 'none';
+      elResultDock.classList.add('active');
+      elResultHeadline.textContent = state.result.headline;
+      elResultDetail.textContent = state.result.detail;
+      elResultBadge.classList.toggle('loss', !state.result.heroWon);
+      return;
+    }
+
+    elResultDock.classList.remove('active');
+    elActionControls.style.display = 'flex';
+
+    const hero = state.players[0];
+    const interactive = state.heroTurn && !state.busy && !hero.folded;
+    const { toCall, minTotal, maxTotal, canRaise } = getRaiseBounds();
+
+    elBtnFold.disabled = !interactive;
+    elBtnCall.disabled = !interactive;
+    elBtnRaise.disabled = !interactive || !canRaise;
+    elRaiseControls.classList.toggle('disabled', !interactive || !canRaise);
+
+    if (toCall === 0) {
+      elBtnCallLabel.textContent = '过牌';
+      elBtnCallSub.textContent = '免费看牌';
+    } else if (toCall >= hero.stack) {
+      elBtnCallLabel.textContent = '跟注全下';
+      elBtnCallSub.textContent = fmt(hero.stack);
+    } else {
+      elBtnCallLabel.textContent = '跟注';
+      elBtnCallSub.textContent = fmt(toCall);
+    }
+
+    // Build quick preset buttons
+    const presets = buildQuickPresets();
+    elQuickBets.innerHTML = presets.map(p =>
+      `<button type="button" class="quick-pill tnum" data-val="${p.val}"><span>${p.label}</span><span class="qp-val"> ${fmt(p.val)}</span></button>`
+    ).join('');
+
+    elQuickBets.querySelectorAll('.quick-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!state.heroTurn || state.busy) return;
+        raiseAmount = Number(btn.dataset.val);
+        Sound.playChip();
+        syncRaiseSliderUI();
+      });
+    });
+
+    if (raiseAmount < minTotal || raiseAmount > maxTotal) {
+      raiseAmount = minTotal;
+    }
+    syncRaiseSliderUI();
+  }
+
+  function renderLogDrawer() {
+    let html = '';
+    let lastGroup = '';
+    state.logs.forEach(item => {
+      if (item.group !== lastGroup) {
+        html += `<div class="log-group-title">${item.group}</div>`;
+        lastGroup = item.group;
+      }
+      html += `
+        <div class="log-entry">
+          <span><strong>${item.actor}</strong> ${item.action}</span>
+          <span class="log-amt tnum">${item.amount}</span>
+        </div>`;
+    });
+    elLogBody.innerHTML = html;
+    elLogBody.scrollTop = elLogBody.scrollHeight;
+  }
+
+  function renderAll(animateRiver = false) {
+    renderPotAndHud();
+    renderCommunity(animateRiver);
+    renderSeats();
+    renderBetSpots();
+    renderHero();
+    renderDock();
+    renderLogDrawer();
+  }
+
+  /* =========================================================
+     6. POKER ACTION LOGIC (TURN -> RIVER -> SHOWDOWN)
+     ========================================================= */
+  function commitChips(seatIdx, addAmount) {
+    const p = state.players[seatIdx];
+    const actual = Math.min(p.stack, Math.max(0, addAmount));
+    p.stack -= actual;
+    p.streetBet += actual;
+    state.pot += actual;
+    if (p.stack === 0) p.allIn = true;
+
+    const fromEl = seatIdx === 0 ? elHeroSeat : document.getElementById(`seat-${seatIdx}`);
+    const toEl = document.getElementById(`betSpot-${seatIdx}`);
+    animateChipFlight(fromEl, toEl, actual);
+    Sound.playChip();
+    return actual;
+  }
+
+  function addLog(actor, action, amount = '') {
+    const groupMap = {
+      turn: '转牌圈 · 2♠',
+      river: '河牌圈 · 7♠',
+      showdown: '摊牌结算',
+      ended: '摊牌结算'
+    };
+    state.logs.push({
+      group: groupMap[state.street] || '转牌圈 · 2♠',
+      actor,
+      action,
+      amount
+    });
+  }
+
+  async function sweepBetsToPot(token) {
+    const potEl = document.getElementById('potCapsule');
+    let anyBet = false;
+    state.players.forEach((p, idx) => {
+      if (p.streetBet > 0) {
+        anyBet = true;
+        animateChipFlight(document.getElementById(`betSpot-${idx}`), potEl, p.streetBet);
+      }
+    });
+    if (anyBet) {
+      Sound.playChip();
+      await wait(360, token);
+    }
+    state.players.forEach(p => {
+      p.streetBet = 0;
+      if (!p.folded && !p.allIn) {
+        p.statusText = '待行动';
+        p.statusType = 'wait';
+      }
+    });
+    state.currentBet = 0;
+    state.lastRaiseIncrement = state.bb;
+    state.potNote = '';
+    renderAll();
+  }
+
+  async function dealRiverCard(token) {
+    await sweepBetsToPot(token);
+    state.street = 'river';
+    state.board.push(RIVER_CARD);
+    state.statusText = '发出河牌 7♠';
+    Sound.playCard();
+    addLog('荷官', '发出河牌 7♠', `底池 ${fmt(state.pot)}`);
+    renderAll(true);
+    await wait(520, token);
+  }
+
+  async function runShowdown(token, noteOverride = '') {
+    await sweepBetsToPot(token);
+    state.street = 'showdown';
+    state.actingSeat = -1;
+    state.showdownRevealed = true;
+    Sound.playCard();
+
+    const contenders = state.players.filter(p => !p.folded);
+    const evals = contenders.map(p => ({
+      player: p,
+      hand: evaluateBestHand([...p.cards, ...state.board])
+    })).sort((a, b) => b.hand.score - a.hand.score);
+
+    const topScore = evals[0].hand.score;
+    const winners = evals.filter(e => e.hand.score === topScore);
+    const wonPot = state.pot;
+    const share = Math.floor(wonPot / winners.length);
+
+    state.winnerSeats = winners.map(w => w.player.id);
+    state.winningCardIds = new Set(winners[0].hand.cards.map(c => `${c.r}${c.s}`));
+
+    const potEl = document.getElementById('potCapsule');
+    winners.forEach(w => {
+      const targetEl = w.player.id === 0 ? elHeroSeat : document.getElementById(`seat-${w.player.id}`);
+      animateChipFlight(potEl, targetEl, share);
+      w.player.stack += share;
+      w.player.statusText = `胜出 +${fmt(share)}`;
+      w.player.statusType = 'win';
+    });
+
+    evals.forEach(e => {
+      if (!state.winnerSeats.includes(e.player.id)) {
+        e.player.statusText = e.hand.name;
+        e.player.statusType = 'wait';
+      }
+    });
+
+    state.settledPot = wonPot;
+    state.pot = 0;
+    const heroWon = state.winnerSeats.includes(0);
+    const winNames = winners.map(w => w.player.name).join('、');
+    const winHandName = winners[0].hand.name;
+    const runnerUp = evals.find(e => !state.winnerSeats.includes(e.player.id));
+
+    state.statusText = heroWon
+      ? `你凭 ${winHandName} 赢得底池 ${fmt(wonPot)}！`
+      : `${winNames} 凭 ${winHandName} 赢得底池 ${fmt(wonPot)}`;
+
+    const detail = noteOverride || (
+      runnerUp
+        ? `${winNames} 亮出 ${winHandName}，击败 ${runnerUp.player.name} 的 ${runnerUp.hand.name}`
+        : `${winNames} 亮出 ${winHandName} 收下底池`
+    );
+
+    state.result = {
+      heroWon,
+      headline: heroWon ? `你赢得底池 +${fmt(wonPot)}` : `${winNames} 赢得底池 ${fmt(wonPot)}`,
+      detail
+    };
+
+    addLog(winNames, `摊牌胜出（${winHandName}）`, `+${fmt(wonPot)}`);
+    if (heroWon) Sound.playWin();
+    state.busy = false;
+    state.heroTurn = false;
+    renderAll();
+  }
+
+  async function awardPotWithoutShowdown(winnerId, token, detailText) {
+    await sweepBetsToPot(token);
+    state.street = 'ended';
+    state.actingSeat = -1;
+    const winner = state.players[winnerId];
+    const wonPot = state.pot;
+    const potEl = document.getElementById('potCapsule');
+    const targetEl = winnerId === 0 ? elHeroSeat : document.getElementById(`seat-${winnerId}`);
+    animateChipFlight(potEl, targetEl, wonPot);
+
+    winner.stack += wonPot;
+    winner.statusText = `收池 +${fmt(wonPot)}`;
+    winner.statusType = 'win';
+    state.winnerSeats = [winnerId];
+    state.settledPot = wonPot;
+    state.pot = 0;
+
+    const heroWon = winnerId === 0;
+    state.statusText = heroWon
+      ? `对手全部弃牌，你收下底池 ${fmt(wonPot)}！`
+      : `${winner.name} 收下底池 ${fmt(wonPot)}`;
+
+    state.result = {
+      heroWon,
+      headline: heroWon ? `你赢得底池 +${fmt(wonPot)}` : `${winner.name} 赢得底池 ${fmt(wonPot)}`,
+      detail: detailText
+    };
+
+    addLog(winner.name, '对手弃牌，直接收池', `+${fmt(wonPot)}`);
+    if (heroWon) Sound.playWin();
+    state.busy = false;
+    state.heroTurn = false;
+    renderAll();
+  }
+
+  async function aiThink(seatIdx, ms, token) {
+    const p = state.players[seatIdx];
+    state.actingSeat = seatIdx;
+    p.statusText = '思考中…';
+    p.statusType = 'think';
+    state.statusText = `${p.name} 正在思考…`;
+    renderAll();
+    await wait(ms, token);
+  }
+
+  /* Hero Actions Entrypoint */
+  async function handleHeroAction(type) {
+    if (!state.heroTurn || state.busy || state.result) return;
+    const token = runToken;
+    const hero = state.players[0];
+
+    state.heroTurn = false;
+    state.busy = true;
+    state.potNote = '';
+
+    try {
+      if (state.street === 'turn') {
+        await processTurnAfterHero(type, token);
+      } else if (state.street === 'river') {
+        await processRiverAfterHero(type, token);
+      }
+    } catch (e) {
+      if (e && e.message === 'cancelled') return;
+      console.error(e);
+      state.busy = false;
+      renderAll();
+    }
+  }
+
+  async function processTurnAfterHero(type, token) {
+    const hero = state.players[0];
+    const azhe = state.players[1];
+    const daxiong = state.players[3];
+    const leo = state.players[5];
+
+    if (type === 'fold') {
+      hero.folded = true;
+      hero.statusText = '已弃牌';
+      hero.statusType = 'fold';
+      state.statusText = '你选择弃牌，其余玩家继续本手…';
+      Sound.playFold();
+      addLog('你', '弃牌', '');
+      renderAll();
+      await wait(360, token);
+
+      // 阿哲 folds
+      await aiThink(1, 360, token);
+      azhe.folded = true;
+      azhe.statusText = '已弃牌';
+      azhe.statusType = 'fold';
+      Sound.playFold();
+      addLog('阿哲', '弃牌', '');
+      renderAll();
+      await wait(280, token);
+
+      // 大熊 calls 120 with straight draw
+      await aiThink(3, 380, token);
+      commitChips(3, 120);
+      daxiong.statusText = '跟注 120';
+      daxiong.statusType = 'bet';
+      state.statusText = '大熊跟注 120，进入河牌圈';
+      addLog('大熊', '跟注 120', `底池 ${fmt(state.pot)}`);
+      renderAll();
+      await wait(400, token);
+
+      await dealRiverCard(token);
+
+      // Quick river resolution between 大熊 and Leo
+      await aiThink(3, 340, token);
+      daxiong.statusText = '已过牌';
+      daxiong.statusType = 'check';
+      Sound.playCheck();
+      addLog('大熊', '过牌', '');
+      renderAll();
+      await wait(300, token);
+
+      await aiThink(5, 380, token);
+      commitChips(5, 220);
+      state.currentBet = 220;
+      leo.statusText = '下注 220';
+      leo.statusType = 'bet';
+      addLog('Leo', '价值下注 220', `底池 ${fmt(state.pot)}`);
+      renderAll();
+      await wait(340, token);
+
+      await aiThink(3, 360, token);
+      daxiong.folded = true;
+      daxiong.statusText = '已弃牌';
+      daxiong.statusType = 'fold';
+      Sound.playFold();
+      addLog('大熊', '弃牌（顺子听牌落空）', '');
+      renderAll();
+      await wait(260, token);
+
+      await awardPotWithoutShowdown(5, token, '你已弃牌，Leo 河牌施压逼退大熊（注：河牌 7♠ 本可让你击中黑桃坚果同花）');
+      return;
+    }
+
+    if (type === 'call') {
+      const toCall = state.currentBet - hero.streetBet;
+      commitChips(0, toCall);
+      hero.statusText = `跟注 ${fmt(toCall)}`;
+      hero.statusType = 'bet';
+      state.statusText = `你跟注 ${fmt(toCall)}，等待阿哲行动`;
+      addLog('你', `跟注 ${fmt(toCall)}`, `底池 ${fmt(state.pot)}`);
+      renderAll();
+      await wait(360, token);
+
+      // 阿哲 folds
+      await aiThink(1, 360, token);
+      azhe.folded = true;
+      azhe.statusText = '已弃牌';
+      azhe.statusType = 'fold';
+      Sound.playFold();
+      addLog('阿哲', '弃牌', '');
+      renderAll();
+      await wait(280, token);
+
+      // 大熊 calls 120
+      await aiThink(3, 380, token);
+      commitChips(3, 120);
+      daxiong.statusText = '跟注 120';
+      daxiong.statusType = 'bet';
+      state.statusText = '大熊跟注 120，三人进入河牌圈';
+      addLog('大熊', '跟注 120', `底池 ${fmt(state.pot)}`);
+      renderAll();
+      await wait(420, token);
+
+      // Deal River 7♠ -> Hero hits Nut Flush!
+      await dealRiverCard(token);
+
+      // River action: 大熊 checks, Leo bets 280 -> Hero's turn on River!
+      await aiThink(3, 360, token);
+      daxiong.statusText = '已过牌';
+      daxiong.statusType = 'check';
+      Sound.playCheck();
+      addLog('大熊', '过牌', '');
+      renderAll();
+      await wait(300, token);
+
+      await aiThink(5, 420, token);
+      const riverBet = 280;
+      commitChips(5, riverBet);
+      state.currentBet = riverBet;
+      state.lastRaiseIncrement = riverBet;
+      leo.statusText = `下注 ${fmt(riverBet)}`;
+      leo.statusType = 'bet';
+      addLog('Leo', `下注 ${fmt(riverBet)}`, `底池 ${fmt(state.pot)}`);
+
+      // Back to Hero on River
+      state.actingSeat = 0;
+      state.heroTurn = true;
+      state.busy = false;
+      hero.statusText = '轮到你';
+      hero.statusType = 'think';
+      state.statusText = `你击中黑桃坚果同花！Leo 下注 ${fmt(riverBet)}，轮到你`;
+      raiseAmount = Math.min(hero.stack, riverBet * 2);
+      renderAll();
+      return;
+    }
+
+    if (type === 'raise') {
+      const target = raiseAmount;
+      const add = target - hero.streetBet;
+      const prevBet = state.currentBet;
+      commitChips(0, add);
+      state.currentBet = hero.streetBet;
+      state.lastRaiseIncrement = Math.max(state.bb, hero.streetBet - prevBet);
+      const isAllIn = hero.stack === 0;
+      hero.statusText = isAllIn ? `全下 ${fmt(hero.streetBet)}` : `加注到 ${fmt(hero.streetBet)}`;
+      hero.statusType = 'bet';
+      state.statusText = isAllIn ? `你全下 ${fmt(hero.streetBet)}！` : `你加注到 ${fmt(hero.streetBet)}`;
+      addLog('你', isAllIn ? `全下 ${fmt(hero.streetBet)}` : `加注到 ${fmt(hero.streetBet)}`, `底池 ${fmt(state.pot)}`);
+      renderAll();
+      await wait(540, token);
+
+      // 阿哲 folds
+      await aiThink(1, 460, token);
+      azhe.folded = true;
+      azhe.statusText = '已弃牌';
+      azhe.statusType = 'fold';
+      Sound.playFold();
+      addLog('阿哲', '弃牌', '');
+      renderAll();
+      await wait(380, token);
+
+      // 大熊 folds to Turn raise
+      await aiThink(3, 520, token);
+      daxiong.folded = true;
+      daxiong.statusText = '已弃牌';
+      daxiong.statusType = 'fold';
+      Sound.playFold();
+      addLog('大熊', '弃牌', '');
+      renderAll();
+      await wait(440, token);
+
+      // Leo holds Top Two Pair (Q♦ 9♦) -> Calls Hero's Turn raise / All-in!
+      await aiThink(5, 760, token);
+      const leoDelta = state.currentBet - leo.streetBet;
+      commitChips(5, leoDelta);
+      leo.statusText = isAllIn ? '跟注全下' : `跟注 ${fmt(state.currentBet)}`;
+      leo.statusType = 'bet';
+      state.statusText = `Leo 跟注至 ${fmt(state.currentBet)}，单挑进入河牌圈！`;
+      addLog('Leo', isAllIn ? `跟注全下 ${fmt(state.currentBet)}` : `跟注至 ${fmt(state.currentBet)}`, `底池 ${fmt(state.pot)}`);
+      renderAll();
+      await wait(640, token);
+
+      // Deal River 7♠
+      await dealRiverCard(token);
+
+      // If Hero is All-in (or Leo is All-in), go straight to dramatic Showdown!
+      if (hero.allIn || leo.allIn) {
+        state.statusText = '双方全下摊牌！你击中黑桃坚果同花！';
+        renderAll();
+        await wait(680, token);
+        await runShowdown(token);
+        return;
+      }
+
+      // Otherwise Leo checks to Turn aggressor (Hero) on the River!
+      await aiThink(5, 580, token);
+      leo.statusText = '已过牌';
+      leo.statusType = 'check';
+      Sound.playCheck();
+      addLog('Leo', '过牌', '');
+
+      state.actingSeat = 0;
+      state.heroTurn = true;
+      state.busy = false;
+      hero.statusText = '轮到你';
+      hero.statusType = 'think';
+      state.statusText = '你击中黑桃坚果同花！Leo 过牌，轮到你行动';
+      raiseAmount = Math.min(hero.stack, Math.max(state.bb, Math.round((state.pot * 0.5) / 10) * 10));
+      renderAll();
+    }
+  }
+
+  async function processRiverAfterHero(type, token) {
+    const hero = state.players[0];
+    const daxiong = state.players[3];
+    const leo = state.players[5];
+    const toCall = Math.max(0, state.currentBet - hero.streetBet);
+
+    if (type === 'fold') {
+      hero.folded = true;
+      hero.statusText = '已弃牌';
+      hero.statusType = 'fold';
+      Sound.playFold();
+      addLog('你', '河牌弃牌', '');
+      renderAll();
+      await wait(480, token);
+
+      if (!daxiong.folded) {
+        await aiThink(3, 460, token);
+        daxiong.folded = true;
+        daxiong.statusText = '已弃牌';
+        daxiong.statusType = 'fold';
+        Sound.playFold();
+        addLog('大熊', '弃牌', '');
+        renderAll();
+        await wait(360, token);
+      }
+
+      await awardPotWithoutShowdown(5, token, '你河牌弃牌，Leo 收下底池（注：你手握黑桃坚果同花本来胜出）');
+      return;
+    }
+
+    if (type === 'call') {
+      if (toCall === 0) {
+        hero.statusText = '已过牌';
+        hero.statusType = 'check';
+        Sound.playCheck();
+        state.statusText = '你选择过牌，进入摊牌结算';
+        addLog('你', '过牌', '');
+      } else {
+        commitChips(0, toCall);
+        hero.statusText = `跟注 ${fmt(toCall)}`;
+        hero.statusType = 'bet';
+        state.statusText = `你跟注 ${fmt(toCall)}，准备摊牌`;
+        addLog('你', `跟注 ${fmt(toCall)}`, `底池 ${fmt(state.pot)}`);
+      }
+      renderAll();
+      await wait(520, token);
+
+      if (!daxiong.folded && state.currentBet > daxiong.streetBet) {
+        await aiThink(3, 500, token);
+        daxiong.folded = true;
+        daxiong.statusText = '已弃牌';
+        daxiong.statusType = 'fold';
+        Sound.playFold();
+        addLog('大熊', '弃牌', '');
+        renderAll();
+        await wait(400, token);
+      }
+
+      await runShowdown(token);
+      return;
+    }
+
+    if (type === 'raise') {
+      const target = raiseAmount;
+      const add = target - hero.streetBet;
+      commitChips(0, add);
+      state.currentBet = hero.streetBet;
+      const isAllIn = hero.stack === 0;
+      const verb = toCall === 0 ? '下注' : '加注到';
+      hero.statusText = isAllIn ? `全下 ${fmt(hero.streetBet)}` : `${verb} ${fmt(hero.streetBet)}`;
+      hero.statusType = 'bet';
+      state.statusText = isAllIn ? `你河牌全下 ${fmt(hero.streetBet)}！` : `你河牌${verb} ${fmt(hero.streetBet)}`;
+      addLog('你', isAllIn ? `河牌全下 ${fmt(hero.streetBet)}` : `河牌${verb} ${fmt(hero.streetBet)}`, `底池 ${fmt(state.pot)}`);
+      renderAll();
+      await wait(520, token);
+
+      if (!daxiong.folded) {
+        await aiThink(3, 460, token);
+        daxiong.folded = true;
+        daxiong.statusText = '已弃牌';
+        daxiong.statusType = 'fold';
+        Sound.playFold();
+        addLog('大熊', '弃牌', '');
+        renderAll();
+        await wait(400, token);
+      }
+
+      // Leo evaluates Top Two Pair against Hero's River bet/raise
+      await aiThink(5, 760, token);
+      const leoToCall = state.currentBet - leo.streetBet;
+      const hugeOverbet = leoToCall > 950 && !isAllIn;
+
+      if (hugeOverbet) {
+        leo.folded = true;
+        leo.statusText = '已弃牌';
+        leo.statusType = 'fold';
+        Sound.playFold();
+        addLog('Leo', '长考后弃牌', '');
+        renderAll();
+        await wait(420, token);
+        await awardPotWithoutShowdown(0, token, '你在河牌重注施压，Leo 思索再三放弃顶两对，你直接收下底池');
+      } else {
+        const paid = commitChips(5, leoToCall);
+        leo.statusText = leo.allIn ? '跟注全下' : `跟注 ${fmt(paid)}`;
+        leo.statusType = 'bet';
+        state.statusText = 'Leo 决定跟注抓诈唬，立即摊牌！';
+        addLog('Leo', leo.allIn ? '跟注全下' : `跟注 ${fmt(paid)}`, `底池 ${fmt(state.pot)}`);
+        renderAll();
+        await wait(580, token);
+        await runShowdown(token);
+      }
+    }
+  }
+
+  function resetDemoHand() {
+    runToken += 1;
+    state = createInitialState();
+    raiseAmount = 240;
+    renderAll();
+    showToast('已重置第 18 手转牌圈演示局');
+  }
+
+  /* =========================================================
+     7. FRIEND INVITE MODAL (LOCAL DEMO, HONEST & INTERACTIVE)
+     ========================================================= */
+  let roomCode = 'JY-8842';
+  let allowSpectator = true;
+
+  function renderLocalQrSvg(seedStr) {
+    let hash = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      hash ^= seedStr.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const size = 15;
+    let rects = '';
+    const isFinder = (r, c) =>
+      (r < 5 && c < 5) || (r < 5 && c >= size - 5) || (r >= size - 5 && c < 5);
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (isFinder(r, c)) continue;
+        hash = (Math.imul(hash, 1664525) + 1013904223) >>> 0;
+        if ((hash & 7) < 4) {
+          rects += `<rect x="${c * 4 + 5}" y="${r * 4 + 5}" width="3.6" height="3.6" rx="0.6" fill="#13251f"/>`;
+        }
+      }
+    }
+    const finder = (x, y) => `
+      <rect x="${x}" y="${y}" width="18" height="18" rx="2.5" fill="none" stroke="#13251f" stroke-width="3"/>
+      <rect x="${x + 5.5}" y="${y + 5.5}" width="7" height="7" rx="1" fill="#9a7228"/>`;
+    return `
+      <svg viewBox="0 0 70 70" width="100%" height="100%" aria-hidden="true">
+        <rect width="70" height="70" rx="4" fill="#faf5e8"/>
+        ${finder(5, 5)}
+        ${finder(47, 5)}
+        ${finder(5, 47)}
+        ${rects}
+      </svg>`;
+  }
+
+  function renderInviteModalContent() {
+    document.getElementById('roomCodeVal').textContent = roomCode;
+    document.getElementById('inviteLinkInput').value = `https://cuige-table.local/room/${roomCode}`;
+    document.getElementById('inviteQrBox').innerHTML = renderLocalQrSvg(roomCode);
+
+    const rosterEl = document.getElementById('inviteRoster');
+    rosterEl.innerHTML = state.players.map(p => `
+      <div class="roster-item">
+        <span><span class="roster-dot"></span>${p.name}${p.isHero ? '（房主）' : ''}${p.isDealer ? ' · 庄' : ''}</span>
+        <span class="tnum" style="color:var(--brass-bright);font-weight:600;">${fmt(p.stack)}</span>
+      </div>`).join('');
+  }
+
+  function copyInviteText() {
+    const text = `【翠阁夜局 · 德州好友房（本地演示）】房号 ${roomCode}，六人无限注 10/20 虚拟筹码局，链接：https://cuige-table.local/room/${roomCode}（仅本地前端演示，无真实联机）`;
+    const fallbackCopy = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      ta.remove();
+      showToast('已复制本地演示邀请文案');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('已复制本地演示邀请文案');
+      }).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  function openInviteModal() {
+    renderInviteModalContent();
+    elInviteModal.classList.add('open');
+  }
+
+  function closeInviteModal() {
+    elInviteModal.classList.remove('open');
+  }
+
+  function openLogDrawer() {
+    renderLogDrawer();
+    elLogBackdrop.classList.add('open');
+    elLogDrawer.classList.add('open');
+  }
+
+  function closeLogDrawer() {
+    elLogBackdrop.classList.remove('open');
+    elLogDrawer.classList.remove('open');
+  }
+
+  /* =========================================================
+     8. EVENT WIRING
+     ========================================================= */
+  elRaiseSlider.addEventListener('input', e => {
+    raiseAmount = Number(e.target.value);
+    syncRaiseSliderUI();
+  });
+
+  elBtnRaiseMinus.addEventListener('click', () => {
+    const { minTotal } = getRaiseBounds();
+    raiseAmount = Math.max(minTotal, raiseAmount - 20);
+    Sound.playChip();
+    syncRaiseSliderUI();
+  });
+
+  elBtnRaisePlus.addEventListener('click', () => {
+    const { maxTotal } = getRaiseBounds();
+    raiseAmount = Math.min(maxTotal, raiseAmount + 20);
+    Sound.playChip();
+    syncRaiseSliderUI();
+  });
+
+  elBtnFold.addEventListener('click', () => handleHeroAction('fold'));
+  elBtnCall.addEventListener('click', () => handleHeroAction('call'));
+  elBtnRaise.addEventListener('click', () => handleHeroAction('raise'));
+
+  document.getElementById('btnTopReset').addEventListener('click', resetDemoHand);
+  document.getElementById('btnResetDemo').addEventListener('click', resetDemoHand);
+  document.getElementById('btnResultLog').addEventListener('click', openLogDrawer);
+
+  document.getElementById('btnInvite').addEventListener('click', openInviteModal);
+  document.getElementById('btnCloseInvite').addEventListener('click', closeInviteModal);
+  elInviteModal.addEventListener('click', e => {
+    if (e.target === elInviteModal) closeInviteModal();
+  });
+
+  document.getElementById('btnCopyInvite').addEventListener('click', copyInviteText);
+  document.getElementById('btnRefreshCode').addEventListener('click', () => {
+    const digits = Math.floor(1000 + Math.random() * 9000);
+    roomCode = `JY-${digits}`;
+    renderInviteModalContent();
+    Sound.playCard();
+    showToast(`已生成本地演示新房号 ${roomCode}`);
+  });
+
+  const elSpecSwitch = document.getElementById('spectatorSwitch');
+  function toggleSpectator() {
+    allowSpectator = !allowSpectator;
+    elSpecSwitch.classList.toggle('on', allowSpectator);
+    elSpecSwitch.setAttribute('aria-checked', String(allowSpectator));
+    showToast(allowSpectator ? '已开启旁观权限（本地演示）' : '已关闭旁观权限（本地演示）');
+  }
+  document.getElementById('spectatorToggleWrap').addEventListener('click', toggleSpectator);
+  elSpecSwitch.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleSpectator();
+    }
+  });
+
+  document.getElementById('btnLog').addEventListener('click', openLogDrawer);
+  document.getElementById('btnCloseLog').addEventListener('click', closeLogDrawer);
+  elLogBackdrop.addEventListener('click', closeLogDrawer);
+
+  document.getElementById('btnSound').addEventListener('click', () => {
+    const on = Sound.toggle();
+    document.getElementById('iconSoundOn').style.display = on ? 'block' : 'none';
+    document.getElementById('iconSoundOff').style.display = on ? 'none' : 'block';
+    document.getElementById('btnSound').classList.toggle('muted', !on);
+    if (on) Sound.playChip();
+    showToast(on ? '牌桌音效已开启' : '牌桌音效已静音');
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeInviteModal();
+      closeLogDrawer();
+      return;
+    }
+    // Keep browser shortcuts, input methods and held keys from placing a bet.
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing || e.defaultPrevented) return;
+    if (elInviteModal.classList.contains('open') || elLogDrawer.classList.contains('open')) return;
+    if (!state.heroTurn || state.busy || state.result) return;
+    if (e.key === 'f' || e.key === 'F') handleHeroAction('fold');
+    else if (e.key === 'c' || e.key === 'C') handleHeroAction('call');
+    else if (e.key === 'r' || e.key === 'R') handleHeroAction('raise');
+  });
+
+  /* Initial Stable Render (No Auto-Timer!) */
+  renderAll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>德州扑克 · 同局试打</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground, #ebedf1);font:14px/1.4 var(--font-sans,system-ui,'Microsoft YaHei',sans-serif)}
+:root{color-scheme:dark;--line:var(--border,#363942);--faint:var(--muted-foreground,#b5bac4)}
+main{max-width:1920px;margin:auto}
+nav,.group,button,.meta,.identity{display:flex;align-items:center}
+nav,.meta{justify-content:space-between;gap:10px}
+nav{flex-wrap:wrap;padding:3px 0 12px}
+.group{gap:3px}
+.choices{border:1px solid var(--line);border-radius:10px;padding:3px}
+button{background:transparent;border:0;color:inherit;gap:6px;font:inherit;font-size:13px;font-weight:550;min-height:32px;padding:4px 10px;border-radius:7px;cursor:pointer;justify-content:center}
+button:hover{background:var(--secondary,#242731)}
+button[aria-pressed="true"]{background:var(--foreground,#e9edf5);color:var(--background,#16181e)}
+button:focus-visible{outline:2px solid var(--ring,#3399ff)}
+svg{height:16px;width:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));gap:14px;align-items:start}
+#grid.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr))}
+section{min-width:0}
+.meta{padding:8px 0 10px;border-top:1px solid var(--line)}
+.meta .identity{gap:8px;font-weight:600;font-size:14px;flex-wrap:wrap}
+.badge{display:inline-grid;place-items:center;width:24px;height:24px;background:var(--secondary,#292d36);font:600 13px var(--font-mono,monospace);border-radius:6px}
+.meta small{color:var(--faint);font-weight:450;font-size:12px}
+.screen{position:relative;border-radius:var(--radius,12px);overflow:hidden;margin:auto;background:var(--secondary,#14181f);box-shadow:0 0 0 1px var(--line)}
+iframe{border:0;transform-origin:top left;position:absolute;inset:0;display:block}
+[hidden]{display:none!important}
+section.phone{max-width:390px;width:100%;justify-self:center}
+#grid:has(section.phone){max-width:810px;margin:auto}
+@media(max-width:540px){nav{gap:5px}button{padding:4px 7px;font-size:12px;gap:4px}.meta{padding:6px 0}.meta button{font-size:12px}}
+html{background:#12151a}body{padding:clamp(10px,2vw,26px)}nav{max-width:1520px;margin:0 auto}main:has(.phone) nav{max-width:810px}</style>
+</head>
+<body>
+<main>
+<nav aria-label="预览选项">
+<div class="group choices">
+<button data-mode="phone" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="2.6"/><path d="M11 19h2"/></svg>手机</button>
+<button data-mode="wide" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10"/></svg>电脑</button>
+<button data-mode="actual" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M4 12h16m-3-3 3 3-3 3M7 9l-3 3 3 3"/></svg>自适应</button>
+</div>
+<div class="group">
+<button id="labels">隐藏署名</button>
+<button id="restart"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a8.7 8.7 0 1 1 0 7"/></svg>重置牌局</button>
+</div>
+</nav>
+<div id="grid"></div>
+</main>
+<script>
+const designs=[
+  {name:"Astra 6.3",level:"Extra High",path:"astra/index.html"},
+  {name:"Gemini Neon",level:"Extra",path:"neon/index.html"}
+];
+const grid=document.getElementById('grid');
+let mode='phone',focused=-1,labels=true;
+const panels=designs.map(({name,level,path,source},i)=>{
+  const section=document.createElement('section');
+  section.innerHTML='<div class="meta"><div class="identity"><span class="badge"></span><span class="label"></span><small></small></div><button></button></div><div class="screen"><iframe title="交互牌桌" sandbox="allow-scripts"></iframe></div>';
+  const box=section.querySelector('.screen'),frame=section.querySelector('iframe'),button=section.querySelector('button');
+  section.querySelector('.badge').textContent=String.fromCharCode(65+i);
+  const label=section.querySelector('.label');
+  label.textContent=name;
+  label.title=name+' · '+level;
+  frame.title='牌桌 '+String.fromCharCode(65+i);
+  const size=section.querySelector('small');
+  function load(){if(source) frame.srcdoc=source; else frame.src=path;}
+  button.onclick=()=>{focused=focused===i?-1:i;layout()};
+  grid.append(section);
+  load();
+  return {section,box,frame,load,button,label,size};
+});
+function resize(){
+  panels.forEach(({section,box,frame,size})=>{
+    const area=section.clientWidth;
+    if(!area)return;
+    const w=mode==='wide'?1440:mode==='phone'?390:area;
+    const h=mode==='wide'?900:mode==='phone'?844:Math.round(Math.max(755,Math.min(990,area*.71)));
+    const scale=Math.min(1,area/w);
+    box.style.width=w*scale+'px';
+    box.style.height=h*scale+'px';
+    frame.width=w;
+    frame.height=h;
+    frame.style.transform='scale('+scale+')';
+    size.textContent=area>=307?w+' × '+h:'';
+  });
+}
+function layout(){
+  grid.className=mode==='phone'?'':'wide';
+  panels.forEach(({section,button,label},i)=>{
+    section.className=mode;
+    section.hidden=focused!==-1&&focused!==i;
+    button.textContent=focused===-1?'单独看':'一起看';
+    label.hidden=!labels;
+  });
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+  resize();
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;layout()});
+document.getElementById('restart').onclick=()=>panels.forEach(p=>p.load());
+document.getElementById('labels').onclick=e=>{labels=!labels;e.currentTarget.textContent=labels?'隐藏署名':'显示署名';layout()};
+layout();
+new ResizeObserver(resize).observe(grid);
+</script>
+</body>
+</html>
