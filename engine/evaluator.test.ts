@@ -22,6 +22,24 @@ interface PokerSolverModule {
 const { Hand: SolverHandApi } = require('pokersolver') as PokerSolverModule
 
 describe('Hand Evaluator (5-card & 7-card)', () => {
+  it('counts all 2,598,960 five-card combinations and 7,462 distinct ranks', () => {
+    const deck = FULL_DECK
+    const counts = Array(9).fill(0)
+    const scores = new Set<number>()
+    for (let a = 0; a < 48; a++)
+      for (let b = a + 1; b < 49; b++)
+        for (let c = b + 1; c < 50; c++)
+          for (let d = c + 1; d < 51; d++)
+            for (let e = d + 1; e < 52; e++) {
+              const hand = evaluate5([deck[a], deck[b], deck[c], deck[d], deck[e]])
+              counts[hand.category]++
+              scores.add(hand.score)
+            }
+    // Categories are ordered from high card to straight flush, including royals.
+    expect(counts).toEqual([1302540, 1098240, 123552, 54912, 10200, 5108, 3744, 624, 40])
+    expect(scores.size).toBe(7462)
+  }, 30000)
+
   it('ranks all 10 standard hand categories in strict descending order', () => {
     const ordered: { cards: Card[]; category: number; labelIncludes: string }[] = [
       { cards: ['As', 'Ks', 'Qs', 'Js', 'Ts'], category: HandCategory.StraightFlush, labelIncludes: '皇家同花顺' },
