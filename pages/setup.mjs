@@ -68,7 +68,9 @@ async function setup() {
       throw new Error('账号上已有同名 Pages 项目，已停止以避免覆盖。')
     }
   } else {
-    wrangler(['pages', 'project', 'create', name, '--production-branch', 'main'])
+    // Request a pages.dev project explicitly. Wrangler can otherwise route
+    // first-time creation to Workers, whose public domain is unreachable here.
+    wrangler(['pages', 'project', 'create', name, '--production-branch', 'main', '--force'])
     await writeFile(marker, owner)
   }
   wrangler(['pages', 'deploy', 'public', '--project-name', name, '--branch', 'main', '--commit-dirty=true'])
