@@ -17,26 +17,29 @@ let multi = 0
 let actions = 0
 
 // All live players reach showdown all-in, so every layer with multiple entrants
-// must be awarded to the best eligible hand. Allow an odd chip to either winner.
+// must be awarded to the best eligible hand. For ties, count clockwise from
+// the seat to the left of the button, even when seats are not contiguous.
 function compareAllIn(original: Entrant[], v: HandView) {
   const ranks = new Map(v.players.map(p => [p.id, Oracle.solve([...p.cards, ...v.board])]))
-  const min = new Map(original.map(p => [p.id, 0]))
-  const max = new Map(min)
+  const expected = new Map(original.map(p => [p.id, 0]))
+  const button = original.find(p => p.id === v.dealer)!.seat
+  const distance = (p: Entrant) => (p.seat - button + 8) % 9
   let prev = 0
   for (const level of [...new Set(original.map(p => p.stack))].sort((a, b) => a - b)) {
     const eligible = original.filter(p => p.stack >= level)
     const size = eligible.length * (level - prev)
     const winners = Oracle.winners(eligible.map(p => ranks.get(p.id)!))
-    for (const p of eligible) {
-      if (!winners.includes(ranks.get(p.id)!)) continue
-      min.set(p.id, min.get(p.id)! + Math.floor(size / winners.length))
-      max.set(p.id, max.get(p.id)! + Math.ceil(size / winners.length))
-    }
+    const ordered = eligible.filter(p => winners.includes(ranks.get(p.id)!))
+      .sort((a, b) => distance(a) - distance(b))
+    ordered.forEach((p, i) => {
+      const payout = Math.floor(size / ordered.length) + Number(i < size % ordered.length)
+      expected.set(p.id, expected.get(p.id)! + payout)
+    })
     prev = level
   }
   for (const p of v.players) {
-    assert(p.stack >= min.get(p.id)! && p.stack <= max.get(p.id)!,
-      'Incorrect payout: ' + JSON.stringify({ original, v, expectedMinimum: [...min] }))
+    assert.equal(p.stack, expected.get(p.id),
+      'Incorrect payout: ' + JSON.stringify({ original, v, expected: [...expected] }))
   }
   compared++
 }
@@ -62,6 +65,7 @@ for (let i = 0; i < rounds; i++) {
     assert.equal(v.legal, null)
     if (v.street === 'finished') {
       assert.equal(stacks, total)
+      assert.equal(sum(v.awards.map(a => a.amount)), v.pot)
       assert.equal(v.actor, null)
       assert(v.players.every(p => !p.folded || !p.cards.length))
       if (v.awards.length > 1) multi++
