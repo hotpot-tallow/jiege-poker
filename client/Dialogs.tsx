@@ -57,25 +57,27 @@ function Members({view,net}:{view:RoomView;net:Connection}) {
   const locked = !!view.hand && view.hand.street!=='finished'
   const seated = view.members.filter(m=>m.seat!==null).length
   const target = view.members.find(m=>m.id===confirm?.playerId)
+  const funding = target?.totalBuyIn ? '补码' : '发码'
   if (confirm && target && isHost && !locked) return <>
-    <p>{confirm.type==='rebuy' ? <>为 <strong>{target.name}</strong> 补充 {money(view.settings.buyIn)} 枚虚拟筹码？</> : <>确定从房间移出 <strong>{target.name}</strong>？</>}</p>
+    <p>{confirm.type==='rebuy' ? <>为 <strong>{target.name}</strong> {target.totalBuyIn?'补充':'发放'} {money(view.settings.buyIn)} 枚虚拟筹码？</> : <>确定从房间移出 <strong>{target.name}</strong>？</>}</p>
     <div className="confirm">
       <button className="secondary" onClick={()=>setConfirm(undefined)}>取消</button>
       <button className={confirm.type==='rebuy'?'primary gold':'danger'} disabled={net.busy}
-        onClick={async()=>{if(await net.send(confirm)) setConfirm(undefined)}}>{confirm.type==='rebuy'?'确认补码':'确认移出'}</button>
+        onClick={async()=>{if(await net.send(confirm)) setConfirm(undefined)}}>{confirm.type==='rebuy'?'确认'+funding:'确认移出'}</button>
     </div>
   </>
   return <>
     <p>入座 {seated} / {view.settings.maxPlayers} 人　旁观 {view.members.length-seated} 人
-      {isHost && locked && <><br/>本手结束后可补码或移出成员。</>}</p>
+      {isHost && locked && <><br/>本手结束后可发码、补码或移出成员。</>}
+      {isHost && !locked && view.members.some(m=>m.seat!==null&&!m.totalBuyIn) && <><br/>新入座玩家需要你发码后才能参赛。</>}</p>
     {view.members.map(m=><div className="line member" key={m.id}>
       <div className="thumb"><Art id={m.seat===null?'mark':'a'+m.seat}/></div>
       <div className="member-name">
         <strong>{m.name}{m.id===view.me?'（你）':''}</strong>
-        <small>{!m.online?'离线 · ':''}{m.id===view.host?'房主 · ':''}{m.seat===null?'旁观':money(m.stack)+' 筹码'}</small>
+        <small>{!m.online?'离线 · ':''}{m.id===view.host?'房主 · ':''}{m.seat===null?'旁观':!m.totalBuyIn?'等待发码':money(m.stack)+' 筹码'}</small>
       </div>
       {isHost && !locked && <>
-        {m.seat!==null && <button className="add" disabled={net.busy} onClick={()=>setConfirm({type:'rebuy', playerId:m.id})}>补码</button>}
+        {m.seat!==null && <button className="add" disabled={net.busy} onClick={()=>setConfirm({type:'rebuy', playerId:m.id})}>{m.totalBuyIn?'补码':'发码'}</button>}
         {m.id!==view.me && <button className="remove" disabled={net.busy} onClick={()=>setConfirm({type:'remove', playerId:m.id})}>移出</button>}
       </>}
     </div>)}
@@ -117,13 +119,15 @@ function History({view}:{view:RoomView}) {
 function Stats({view}:{view:RoomView}) {
   const current = view.hand?.street==='finished' ? null : view.hand
   const members = view.members.filter(m=>m.seat!==null)
+  const rows = [...members,...view.departed]
   return <>
-    <p>本房间在座玩家 · 虚拟筹码{current && <><br/>净变化暂不计入进行中的这一手。</>}</p>
+    <p>本房间虚拟筹码 · 每次入座单独记录{current && <><br/>净变化暂不计入进行中的这一手。</>}</p>
     <table><thead><tr><th>昵称</th><th>累计带入</th><th>剩余</th><th>净变化</th></tr></thead>
-      <tbody>{members.map(m=>{
-        const committed = current?.players.find(p=>p.id===m.id)?.committed || 0
+      <tbody>{rows.map((m,i)=>{
+        const left = i>=members.length
+        const committed = left ? 0 : current?.players.find(p=>p.id===m.id)?.committed || 0
         const diff = m.stack + committed - m.totalBuyIn
-        return <tr key={m.id}><td>{m.name}{m.id===view.me?'（你）':''}</td><td>{money(m.totalBuyIn)}</td>
+        return <tr key={m.id}><td>{m.name}{left&&m.id?<small>（已离桌）</small>:m.id===view.me?'（你）':''}</td><td>{money(m.totalBuyIn)}</td>
           <td>{money(m.stack)}</td><td className={diff>0?'up':diff<0?'down':''}>{signed(diff)}</td></tr>
       })}</tbody>
     </table>
@@ -134,6 +138,7 @@ export function Dialogs({view,net,panel,open,sound}:{
   view:RoomView;net:Connection;panel:Panel;open:(name:Panel|null)=>void;sound:Sound
 }) {
   const {settings:s} = view
+  const leaving = view.hand?.street==='finished' ? undefined : view.hand?.players.find(p=>p.id===view.me)
   const close = () => {open(null);net.notify('')}
   const links = [['members','group'],['history','book'],['stats','trophy'],['rules','rules']] as const
   return <Modal key={panel} title={names[panel]} close={close} notice={net.notice} wide={panel==='stats'||panel==='members'}>
@@ -144,7 +149,9 @@ export function Dialogs({view,net,panel,open,sound}:{
     {panel==='result' && <Results view={view}/>}
     {panel==='history' && <History view={view}/>}
     {panel==='leave' && <>
-      <p>确定离开房间 {view.room}？离开后将放弃当前座位和虚拟筹码。</p>
+      <p>确定离开房间 {view.room}？离开后无法恢复当前座位和筹码。</p>
+      {leaving && !leaving.folded && <p>{leaving.allIn?'你已全下，本手仍会摊牌结算，结果计入离桌战绩。':'离开将立即弃牌，即使还没轮到你行动。'}</p>}
+      {view.handNo>0 && <p>重新入座需房主发码。</p>}
       <div className="confirm"><button className="secondary" onClick={close}>取消</button><button className="danger" disabled={net.busy} onClick={()=>net.send({type:'leave'})}>确认离开</button></div>
     </>}
     {panel==='menu' && <>

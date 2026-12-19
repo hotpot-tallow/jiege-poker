@@ -90,6 +90,54 @@ it('nine seats, observer privacy, simultaneous commands and a complete multiway 
   expect(done.history[0].handNo).toBe(1)
 })
 
+it.each([false, true])('settles immediately when a live opponent leaves out of turn (after raise: %s)', async raised => {
+  const { host, room: id } = await room(2)
+  const guest = await client(true)
+  await guest.must({ type: 'join', room: id, password, name: '大盲', spectate: false })
+  const guestId = (await guest.until(() => true)).me
+  if (raised) await host.must({ type: 'rebuy', playerId: guestId })
+  await host.must({ type: 'start' })
+  let turn = await host.until(ready)
+  if (raised) {
+    await host.must({ type: 'act', turnId: turn.turnId, action: { type: 'call' } })
+    const bb = await guest.until(v => v.hand?.actor === v.me)
+    await guest.must({ type: 'act', turnId: bb.turnId, action: { type: 'raise', to: 2500 } })
+    turn = await host.until(v => v.hand?.actor === v.me && v.turnId !== turn.turnId)
+  }
+  await guest.must({ type: 'leave' })
+  const done = await host.until(v => v.members.length === 1)
+  expect(done.hand?.street).toBe('finished')
+  expect(done.hand?.awards.map(a => a.id)).toEqual([done.me])
+  expect(done.hand?.players.find(p => p.id === guestId)).toMatchObject({ folded: true, cards: [] })
+  expect(done.deadline).toBeNull()
+  expect(done.members[0].stack).toBe(defaults.buyIn + (raised ? 20 : 10))
+  expect(done.departed).toEqual([{
+    id: guestId, name: '大盲', totalBuyIn: raised ? 4000 : 2000, stack: raised ? 3980 : 1990,
+  }])
+  expect((await host.send({ type: 'act', turnId: turn.turnId, action: { type: 'call' } })).ok).toBe(false)
+})
+
+it('preserves an all-in claim and posts the actual payout to the departed seat', async () => {
+  const { host, room: id } = await room(2)
+  const guest = await client()
+  await guest.must({ type: 'join', room: id, password, name: '客人', spectate: false })
+  await host.must({ type: 'start' })
+  const opening = await host.until(ready)
+  await host.must({ type: 'act', turnId: opening.turnId, action: { type: 'raise', to: 2000 } })
+  const turn = await guest.until(v => v.hand?.actor === v.me)
+  await host.must({ type: 'leave' })
+  const after = await guest.until(v => v.members.length === 1)
+  expect(after.deadline).toEqual(turn.deadline)
+  expect(after.turnId).toEqual(turn.turnId)
+  expect(after.departed[0].stack).toBe(2000)
+  await guest.must({ type: 'act', turnId: turn.turnId, action: { type: 'call' } })
+  const done = await guest.until(v => v.hand?.street === 'finished')
+  expect(done.hand?.board).toHaveLength(5)
+  expect(done.hand?.players.find(p => p.id === opening.me)?.folded).toBe(false)
+  expect(done.departed[0].stack).toBe(done.hand!.players.find(p => p.id === opening.me)!.stack)
+  expect(done.members[0].stack + done.departed[0].stack).toBe(4000)
+})
+
 it('does not force a second consecutive big blind on transition to heads-up', async () => {
   const { host, room: id } = await room(3)
   const sb = await client()

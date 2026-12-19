@@ -15,6 +15,7 @@ assert(Number.isInteger(rounds) && rounds > 0)
 let compared = 0
 let multi = 0
 let actions = 0
+let departures = 0
 
 // All live players reach showdown all-in, so every layer with multiple entrants
 // must be awarded to the best eligible hand. For ties, count clockwise from
@@ -79,6 +80,16 @@ for (let i = 0; i < rounds; i++) {
     assert.equal(stacks + v.pot, total)
     assert(v.players.every(p => p.cards.length === 0))
     assert(v.actor && v.players.some(p => p.id === v.actor && !p.folded && p.stack > 0))
+    if (!allIn && choose(20) === 0) {
+      const live = v.players.filter(p => !p.folded && !p.allIn)
+      const leaving = live[choose(live.length)]
+      hand.withdraw(leaving.id)
+      const after = hand.view()
+      assert(after.players.find(p => p.id === leaving.id)?.folded)
+      assert(after.awards.every(award => award.id !== leaving.id))
+      departures++
+      continue
+    }
     const me = hand.view(v.actor)
     assert(me.players.every(p => p.cards.length === (p.id === v.actor ? 2 : 0)))
     const { call, min, max, canRaise } = me.legal!
@@ -97,4 +108,4 @@ for (let i = 0; i < rounds; i++) {
     actions++
   }
 }
-console.log({ rounds, actions, compared, multipleAwards: multi })
+console.log({ rounds, actions, departures, compared, multipleAwards: multi })

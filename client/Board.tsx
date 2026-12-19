@@ -69,7 +69,7 @@ function Seat({view,seat,point,front,bubble}: Omit<Props,'open'> & {seat:number;
     player?.folded?'folded':'',!member?.online?'offline':''].join(' ')
   const stack = user?.stack ?? 0
   const caption = !member ? '已离开' : !member.online ? '离线' : !hand ? member.id===view.host?'房主':'已就绪' :
-    !player ? '等待开局' : winner ? '胜出' : player.folded ? '已弃牌' : done ?
+    !player ? member.totalBuyIn?'等待开局':'等待发码' : winner ? '胜出' : player.folded ? '已弃牌' : done ?
       reveal ? '亮牌':'本手结束' : player.allIn?'全下':player.action.replace(/\s+\d+$/, '') || '待行动'
   if (!user) return <div className={'seat vacant'+(front?' front':'')} style={pos}><div><Icon id="group"/></div>空位</div>
   return <div className={cls} style={pos} data-seat={seat} title={user.name}>

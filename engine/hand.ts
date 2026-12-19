@@ -571,6 +571,17 @@ export function createHand(start: HandStart, customDeck?: readonly Card[]): Hand
     advanceTurn(actingIndex)
   }
 
+  function withdraw(playerId: string): void {
+    const p = playerById.get(playerId)
+    if (!p || actorIdx === null || p.folded || p.allIn) return
+    p.folded = true
+    p.action = '已弃牌'
+    log.push(`${p.name} 离桌弃牌`)
+    // Re-evaluate the pot and any forced runout before the next action.
+    // Start at the original actor, skipping them only if they just folded.
+    advanceTurn((actorIdx + n - 1) % n)
+  }
+
   function view(viewerId?: string): HandView {
     const currentActor = actorIdx !== null ? players[actorIdx] : null
     const actorId = currentActor ? currentActor.id : null
@@ -613,5 +624,5 @@ export function createHand(start: HandStart, customDeck?: readonly Card[]): Hand
     }
   }
 
-  return { act, view }
+  return { act, withdraw, view }
 }

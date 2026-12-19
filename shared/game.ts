@@ -52,5 +52,8 @@ export interface HandStart {
 // act mutates the hand, throws Error in Chinese on illegal action, leaving it unchanged.
 export interface Hand {
   act(playerId: string, action: Action): void
+  // Server-only: leaving voluntarily folds a live hand, even out of turn.
+  // A player who is already all-in retains showdown rights.
+  withdraw(playerId: string): void
   view(viewerId?: string): HandView // no ID = spectator
 }

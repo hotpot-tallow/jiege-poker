@@ -83,6 +83,10 @@ function harness({ dbPath = ':memory:', finishAfter = 2, bustDealer = false } = 
     const winner = players[bb]
     const nextActor = () => finished ? null : players[(bb + 1 + cursor) % players.length].id
     return {
+      withdraw(id: string) {
+        if (id === nextActor()) this.act(id, { type: 'fold' })
+        else players.find(player => player.id === id)!.folded = true
+      },
       act(id: string, action: Action) {
         if (id !== nextActor()) throw new Error('还没轮到你。')
         if (action.type === 'raise') throw new Error('测试中的加注不合法。')
@@ -228,6 +232,12 @@ it('sends only the viewer’s hole cards and legal actions and seats new players
   guest.must(act(guest, { type: 'check' }))
   expect(host.state.hand?.street).toBe('finished')
   expect(host.state.deadline).toBeNull()
+  for (const peer of [late, watcher]) {
+    const playerId = peer.state.me
+    expect(host.state.members.find(m => m.id === playerId)).toMatchObject({ stack: 0, totalBuyIn: 0 })
+    expect(peer.request({ type: 'rebuy', playerId })).toMatchObject({ ok: false })
+    host.must({ type: 'rebuy', playerId })
+  }
   host.must({ type: 'start' })
   expect(makeHand.mock.lastCall?.[0].players.map(player => player.seat)).toEqual([0, 1, 2, 3])
   expect(host.state.hand?.dealer).toBe(guest.state.me)
@@ -262,8 +272,8 @@ it('replaces an existing connection and keeps a disconnected seat without blocki
   expect(connect().request({ type: 'resume', ...session })).toMatchObject({ ok: false })
 })
 
-it('reserves a withdrawn seat during a hand and folds a withdrawn player when their turn comes', () => {
-  const { connect, moves } = harness()
+it('reserves a withdrawn seat during a hand and folds immediately without resetting the clock', () => {
+  const { connect, moves } = harness({ finishAfter: 1 })
   const host = connect()
   const session = create(host)
   const guest = connect()
@@ -272,14 +282,16 @@ it('reserves a withdrawn seat during a hand and folds a withdrawn player when th
   enter(other, session, '牌友')
   host.must({ type: 'start' })
   const withdrawn = guest.state.me
+  const { deadline, turnId } = host.state
   guest.must({ type: 'leave' })
   expect(moves).toHaveLength(0)
+  expect(host.state.hand!.players.find(player => player.id === withdrawn)?.folded).toBe(true)
+  expect(host.state).toMatchObject({ deadline, turnId })
   const late = connect()
   expect(late.request({ type: 'join', room: session.room, name: '迟到', password, spectate: false })).toMatchObject({ ok: false })
   enter(late, session, '迟到', true)
   expect(late.request({ type: 'sit' })).toMatchObject({ ok: false })
   host.must(act(host, { type: 'call' }))
-  expect(moves.at(-1)).toEqual({ id: withdrawn, action: { type: 'fold' } })
   expect(late.state.hand?.street).toBe('finished')
   late.must({ type: 'sit' })
   expect(late.state.members.find(member => member.id === late.state.me)?.seat).toBe(1)
@@ -340,6 +352,32 @@ it('keeps settled balances, requires a rebuy for a busted player and revokes rem
   expect(guest.request({ type: 'resume', ...guestSession })).toMatchObject({ ok: false })
   host.must({ type: 'leave' })
   expect(watcher.state.host).toBe(watcher.state.me)
+})
+
+it('preserves the loss of a busted player even if they rejoin with the same or a new name', () => {
+  const { connect } = harness({ finishAfter: 1, bustDealer: true })
+  const owner = connect()
+  const session = create(owner, 2)
+  const winner = connect()
+  enter(winner, session, '客人')
+  owner.must({ type: 'start' })
+  owner.must(act(owner, { type: 'call' }))
+  const playerId = owner.state.me
+  owner.must({ type: 'leave' })
+  expect(winner.state.departed).toEqual([{ id: playerId, name: '杰哥', totalBuyIn: 2000, stack: 0 }])
+  for (const name of ['杰哥', '换个昵称']) {
+    enter(owner, session, name)
+    expect(owner.state.members.find(m => m.id === owner.state.me)).toMatchObject({ stack: 0, totalBuyIn: 0 })
+    expect(owner.request({ type: 'rebuy', playerId: owner.state.me })).toMatchObject({ ok: false })
+    expect(winner.request({ type: 'start' })).toMatchObject({ ok: false })
+    owner.must({ type: 'leave' })
+  }
+  enter(owner, session, '杰哥', true)
+  owner.must({ type: 'sit' })
+  expect(owner.state.members.find(m => m.id === owner.state.me)?.stack).toBe(0)
+  winner.must({ type: 'rebuy', playerId: owner.state.me })
+  expect(winner.state.departed).toHaveLength(1)
+  expect([...winner.state.members, ...winner.state.departed].reduce((sum,m)=>sum+m.stack-m.totalBuyIn, 0)).toBe(0)
 })
 
 it('stores one public chip result per hand and opens old records without restoring live seats', () => {

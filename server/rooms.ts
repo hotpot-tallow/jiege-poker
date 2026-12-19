@@ -15,6 +15,7 @@ const MAX_SPECTATORS = 24
 const MAX_CONNECTIONS = 1024
 const MAX_AUTH_SOURCES = 1024
 const HISTORY_LIMIT = 20
+const DEPARTURE_LIMIT = 50
 const LOG_LIMIT = 80
 const ROOM_IDLE_MS = 30 * 60_000
 const AUTH_IDLE_MS = 5 * 60_000
@@ -45,6 +46,7 @@ interface Room {
   passwordProof: Buffer
   settings: Settings
   members: Map<string, RoomMember>
+  departed: RoomView['departed']
   host: string
   offlineSince: number | null
   lastDealerSeat: number
@@ -202,6 +204,7 @@ export function attachRoomHandlers(
       host: room.host,
       settings: room.settings,
       members,
+      departed: room.departed,
       handNo: room.handNo,
       turnId: room.turn?.id ?? '',
       deadline: room.turn?.deadline ?? null,
@@ -223,8 +226,8 @@ export function attachRoomHandlers(
     const awards = new Map<string, number>()
     for (const award of view.awards) awards.set(award.id, (awards.get(award.id) ?? 0) + award.amount)
     const players = view.players.map(player => {
-      const member = room.members.get(player.id)
-      if (member) member.stack = player.stack
+      const balance = room.members.get(player.id) ?? room.departed.find(row => row.id === player.id)
+      if (balance) balance.stack = player.stack
       return {
         id: player.id,
         name: player.name,
@@ -247,12 +250,12 @@ export function attachRoomHandlers(
   }
 
   function advance(room: Room, hand: TableHand, view = hand.engine.view()): void {
-    clearTurn(room)
-    while (view.actor && !room.members.has(view.actor)) {
-      hand.engine.act(view.actor, { type: 'fold' })
-      view = hand.engine.view()
-    }
+    const sameTurn = room.turn && view.actor && view.actor === hand.publicView.actor &&
+      view.street === hand.publicView.street
     hand.publicView = { ...view, log: view.log.slice(-LOG_LIMIT) }
+    // Another player's withdrawal must not extend the current player's clock.
+    if (sameTurn) return
+    clearTurn(room)
     if (view.street === 'finished') {
       settle(room, hand)
     } else if (view.actor) {
@@ -292,7 +295,9 @@ export function attachRoomHandlers(
     const member: RoomMember = {
       id: randomUUID(), name, seat, stack: 0, totalBuyIn: 0, socket: null, tokenHash: hashToken(token),
     }
-    if (seat !== null) addBuyIn(room, member)
+    // Once play has started, all first and repeat buy-ins require the host.
+    // Leaving and re-entering under another nickname cannot mint more chips.
+    if (seat !== null && !room.handNo) addBuyIn(room, member)
     room.members.set(member.id, member)
     bind(connection, room, member)
     return { room: room.code, token }
@@ -322,7 +327,7 @@ export function attachRoomHandlers(
       const room: Room = {
         code, instance: randomUUID(), settings: command.settings,
         passwordProof: passwordProof(code, command.password),
-        members: new Map(), host: '', offlineSince: null, lastDealerSeat: -1,
+        members: new Map(), departed: [], host: '', offlineSince: null, lastDealerSeat: -1,
         handNo: 0, hand: null, turn: null, history: [], pendingResult: null,
       }
       const session = newMember(connection, room, command.name, 0)
@@ -351,8 +356,27 @@ export function attachRoomHandlers(
     if (connection) connection.membership = null
     member.socket = null
     room.members.delete(member.id)
+    if (room.handNo && member.totalBuyIn) {
+      // Keep only public balances. A pending hand updates this row on settlement.
+      const { id, name, stack, totalBuyIn } = member
+      room.departed.unshift({ id, name, stack, totalBuyIn })
+      // At most nine balances can still be in play. Fold old rows into the
+      // last row to bound snapshots without losing any chips from the ledger.
+      if (room.departed.length > DEPARTURE_LIMIT) {
+        const last = room.departed.pop()!
+        const prior = room.departed.pop()!
+        room.departed.push({
+          id: '', name: '更早离桌合计', stack: last.stack + prior.stack,
+          totalBuyIn: last.totalBuyIn + prior.totalBuyIn,
+        })
+      }
+    }
     updatePresence(room)
-    if (room.hand?.publicView.actor === member.id) advance(room, room.hand)
+    const hand = activeHand(room)
+    if (hand?.startingStacks.has(member.id)) {
+      hand.engine.withdraw(member.id)
+      advance(room, hand)
+    }
     pruneRoom(room, Date.now())
   }
 
@@ -416,7 +440,7 @@ export function attachRoomHandlers(
         if (member.seat !== null) throw new CommandError('你已入座。')
         const seat = availableSeat(room)
         if (seat === null) throw new CommandError('座位已满。')
-        addBuyIn(room, member)
+        if (!room.handNo) addBuyIn(room, member)
         member.seat = seat
         break
       }

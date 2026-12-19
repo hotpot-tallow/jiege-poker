@@ -79,7 +79,9 @@ export function Controls(props:Props) {
     return <footer><Betting key={view.turnId} {...props} hand={hand}/></footer>
   }
   const empty = seated.some(m=>m.online && m.stack===0 && (m.id===me || host===me))
-  const status = spectator ? '正在旁观' : active ? player?.folded?'已弃牌':player?.allIn?'已全下':'下一手入局'
+  const pending = seated.some(m=>m.online && !m.totalBuyIn && (m.id===me || (host===me&&!active)))
+  const status = spectator ? '正在旁观' : pending ? host===me?'请在管理中发码':'等待房主发码'
+    : active ? player?.folded?'已弃牌':player?.allIn?'已全下':'下一手入局'
     : empty ? host===me?'可在管理中补码':'等待房主补码'
     : ready<2?'等待玩家入座':host===me?'可以开始了':'等待房主开局'
   return <footer className="between">

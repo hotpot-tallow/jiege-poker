@@ -95,6 +95,48 @@ function assertThrowsChineseUnchanged(hand: Hand, playerId: string, action: Acti
   }
 }
 
+describe('Voluntary withdrawal', () => {
+  function deal() {
+    const players = ['a', 'b', 'c', 'd'].map((id, seat) => ({ id, name: id, seat, stack: 2000 }))
+    return newHand({ players, dealer: 'a', smallBlind: 10, bigBlind: 20 })
+  }
+
+  it('folds immediately, preserves action order, and never exposes withdrawn cards', () => {
+    const hand = deal()
+    hand.withdraw('b')
+    expect(hand.view().actor).toBe('d')
+    hand.withdraw('d')
+    expect(hand.view().actor).toBe('a')
+    hand.act('a', { type: 'raise', to: 2000 })
+    hand.withdraw('a')
+    expect(hand.view().actor).toBe('c')
+    hand.act('c', { type: 'call' })
+    const done = hand.view()
+    expect(done.street).toBe('finished')
+    expect(done.players.map(p => p.cards.length)).toEqual([2, 0, 2, 0])
+    expect(done.players.map(p => p.folded)).toEqual([false, true, false, true])
+    assertChipConservation(done, 8000)
+    hand.withdraw('c')
+    expect(hand.view()).toEqual(done)
+  })
+
+  it('allows a withdrawal to close a street without skipping the next street’s first actor', () => {
+    const hand = deal()
+    hand.act('d', { type: 'call' })
+    hand.act('a', { type: 'call' })
+    hand.act('b', { type: 'call' })
+    hand.withdraw('c')
+    expect(hand.view()).toMatchObject({ street: 'flop', actor: 'b' })
+    hand.withdraw('a')
+    hand.act('b', { type: 'check' })
+    hand.act('d', { type: 'check' })
+    expect(hand.view()).toMatchObject({ street: 'turn', actor: 'b' })
+    hand.withdraw('d')
+    expect(hand.view().awards).toMatchObject([{ id: 'b', amount: 80 }])
+    assertChipConservation(hand.view(), 8000)
+  })
+})
+
 describe('Input Validation & Basic Entry Point', () => {
   it('validates HandStart parameters and throws Chinese errors on bad inputs', () => {
     const valid: HandStart = {
