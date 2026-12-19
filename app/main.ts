@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { attachRooms } from '../server/index.js'
 import { listen, project } from './http.js'
 import { prepareBinary, connectTunnel, checkRoute } from './cloudflared.js'
+import { connectLobby } from './lobby.js'
 import type { Invitation } from '../shared/protocol.js'
 
 const online = process.argv.includes('--online')
@@ -64,9 +65,26 @@ async function main() {
         return false
       })
       if (checking.aborted) return
-      announce({ status: reached ? 'ready' : 'unverified', url: address })
-      if (!reached) console.warn('  本机未能验证外网连接，建议先用手机移动网络试连。')
-      console.log((reached ? '  联机大厅  ' : '  待验证网址  ') + address)
+      let fallback = false
+      const temporary = () => {
+        if (fallback || checking.aborted) return
+        fallback = true
+        announce({ status: reached ? 'ready' : 'unverified', url: address, fixed: false })
+        if (!reached) console.warn('  本机未能验证外网连接，建议先用手机移动网络试连。')
+        console.log((reached ? '  本次临时大厅  ' : '  待验证临时网址  ') + address)
+      }
+      const fixed = await connectLobby(data, address, table.instance, checking, () => {
+        console.warn('  固定大厅尚未连通，正在重试。可先使用临时网址。')
+        temporary()
+      }).catch(() => {
+        if (!checking.aborted) console.warn('  固定大厅更新失败，请检查网络和本机大厅配置。')
+        return null
+      })
+      if (checking.aborted) return
+      if (fixed) {
+        announce({ status: 'ready', url: fixed, fixed: true })
+        console.log('  固定联机大厅  ' + fixed + '/')
+      } else temporary()
       console.log('  在本机开房后点「邀请」，把房间链接和口令分别发给好友。')
     }
   } catch (error) {

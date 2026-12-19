@@ -17,7 +17,7 @@ const executablePath = [
 ].find(file => file && existsSync(file))
 if (!executablePath) throw new Error('找不到 Chrome 或 Edge，请设置 CHROME_PATH。')
 const browser = await chromium.launch({ executablePath, headless: true })
-const table = await listen(0, () => null)
+const table = await listen(0, () => null, process.env.JIEGE_TEST_DIST)
 const stopRooms = attachRooms(table.io, { dbPath: ':memory:', inviteBase: () => null })
 const errors: string[] = []
 const password = 'demo-test'
@@ -51,11 +51,7 @@ async function duplicate(page: Page) {
   await copy.getByText('已连接', { exact: true }).waitFor({ state: 'attached' })
   return copy
 }
-async function readInvite(page: Page) {
-  await button(page, '邀请好友').click()
-  const link = await page.getByLabel('邀请链接', { exact: true }).inputValue()
-  assert.equal(new URL(link).origin, table.address)
-  assert.match(new URL(link).search, /^\?room=\d{6}$/)
+async function verifyCode(page: Page, link: string) {
   const code = await page.getByAltText('邀请二维码').evaluate(async (img: HTMLImageElement) => {
     await img.decode()
     const canvas = document.createElement('canvas')
@@ -66,6 +62,13 @@ async function readInvite(page: Page) {
     return { data: [...ctx.getImageData(0, 0, canvas.width, canvas.height).data], side: canvas.width }
   })
   assert.equal(jsQR(new Uint8ClampedArray(code.data), code.side, code.side)?.data, link)
+}
+async function readInvite(page: Page) {
+  await button(page, '邀请好友').click()
+  const link = await page.getByLabel('邀请链接', { exact: true }).inputValue()
+  assert.equal(new URL(link).origin, table.address)
+  assert.match(new URL(link).search, /^\?room=\d{6}$/)
+  await verifyCode(page, link)
   await button(page, '关闭').click()
   return link
 }
@@ -109,10 +112,17 @@ try {
   await button(host, '邀请好友').click()
   await host.getByText(/正在验证外网链接/).waitFor()
   assert.equal(await host.getByAltText('邀请二维码').count(), 0)
-  table.io.emit('invitation', { status: 'ready', url: 'https://example.invalid' })
+  table.io.emit('invitation', { status: 'ready', url: 'https://example.invalid', fixed: true })
   const publicLink = host.getByLabel('邀请链接', { exact: true })
   await publicLink.waitFor()
   assert.equal(await publicLink.inputValue(), invitation.replace(table.address, 'https://example.invalid'))
+  await button(host, '固定大厅').click()
+  assert.equal(await publicLink.inputValue(), 'https://example.invalid/')
+  await button(host, '复制固定大厅链接').waitFor()
+  await verifyCode(host, 'https://example.invalid/')
+  await button(host, '邀请进房').click()
+  assert.equal(await publicLink.inputValue(), invitation.replace(table.address, 'https://example.invalid'))
+  await verifyCode(host, invitation.replace(table.address, 'https://example.invalid'))
   table.io.emit('invitation', { status: 'unavailable' })
   await host.getByText(/外网通道未连接/).waitFor()
   await button(host, '关闭').click()

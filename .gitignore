@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .local/
+.wrangler/
+/杰哥扑克-固定大厅.png
 .env*
 coverage/
 test-results/

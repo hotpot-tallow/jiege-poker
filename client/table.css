@@ -207,6 +207,9 @@ td:not(:first-child){font:bold 15px var(--num)}
 th{color:#e5d5af}
 .up{color:#73eaba}.down{color:#ff9783}
 .invitation{text-align:center}
+.invite-choice{display:flex;background:#091c1d;border-radius:13px;padding:4px;margin:0 0 16px}
+.invite-choice button{flex:1;justify-content:center;min-height:38px;font-size:14px;border-radius:10px;color:#b0c9c2;background:transparent}
+.invite-choice button[aria-pressed=true]{background:#f0cc84;color:#162621;font-weight:bold}
 .invitation p{margin:9px 0}
 .invitation .num{font-size:22px;color:#ffdc91;letter-spacing:2px}
 .invitation .local{color:#ffe191}

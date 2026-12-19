@@ -51,7 +51,7 @@ export type Command =
 export type Reply = { ok: true; session?: Session } |
   { ok: false; error: string; retryable?: true; invalidSession?: true }
 export type Invitation = { status: 'checking' | 'unavailable' } |
-  { status: 'ready' | 'unverified'; url: string }
+  { status: 'ready' | 'unverified'; url: string; fixed?: boolean }
 export interface ToServer {
   command: (cmd: Command, ack: (reply: Reply) => void) => void
 }

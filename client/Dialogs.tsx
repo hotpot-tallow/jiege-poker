@@ -16,19 +16,22 @@ function Invite({view,net}:{view:RoomView;net:Connection}) {
   if (info?.status === 'checking') return <p role="status">正在验证外网链接，首次连接可能需要两分钟。你可以先关闭窗口，验证后这里会显示邀请二维码。</p>
   if (info?.status === 'unavailable') return <p className="local">外网通道未连接，本机牌局仍可继续。请房主查看启动窗口中的提示。</p>
   const base = info && 'url' in info ? info.url : view.inviteBase || location.origin
-  return <InviteCode key={base} view={view} base={base} pending={info?.status==='unverified'}/>
+  return <InviteCode key={base} view={view} base={base} pending={info?.status==='unverified'} fixed={info && 'url' in info ? info.fixed : undefined}/>
 }
 
-function InviteCode({view,base,pending}:{view:RoomView;base:string;pending:boolean}) {
+function InviteCode({view,base,pending,fixed}:{view:RoomView;base:string;pending:boolean;fixed?:boolean}) {
   const field = useRef<HTMLInputElement>(null)
+  const [lobby,setLobby] = useState(false)
   const link = new URL(new URL(base).origin)
-  link.searchParams.set('room',view.room)
+  if (!lobby) link.searchParams.set('room',view.room)
   const url = link.href
   const local = /^(127\.|localhost$|\[::1\]$|0\.0\.0\.0$)/i.test(link.hostname)
   const [code,setCode] = useState('')
-  const [label,setLabel] = useState('复制邀请链接')
+  const [label,setLabel] = useState('')
   useEffect(()=>{
     let cancelled = false
+    setLabel('')
+    setCode('')
     QRCode.toDataURL(url, {margin:3,width:440,color:{dark:'#071b1a'}})
       .then(src=>{ if (!cancelled) setCode(src) })
       .catch(()=>{ if (!cancelled) setCode('error') })
@@ -42,12 +45,18 @@ function InviteCode({view,base,pending}:{view:RoomView;base:string;pending:boole
     }
   }
   return <div className="invitation">
+    {fixed && <div className="invite-choice">
+      <button aria-pressed={!lobby} onClick={()=>setLobby(false)}>邀请进房</button>
+      <button aria-pressed={lobby} onClick={()=>setLobby(true)}>固定大厅</button>
+    </div>}
     <div className="qr">{code && code!=='error' ? <img src={code} alt="邀请二维码"/> : code==='error'?'请使用链接':'生成中…'}</div>
-    <p>房间号 <b className="num">{view.room}</b></p>
+    {!lobby && <p>房间号 <b className="num">{view.room}</b></p>}
     {pending && <p className="local">本机暂未验证此网址，建议先用手机移动网络试连。</p>}
-    {local ? <p className="local">此链接和二维码仅本机可用。可在本机新标签页加入。</p> : <p>好友扫码或打开链接后加入，请单独告知口令。</p>}
+    {fixed===false && <p className="local">临时链接，仅本次启动有效。</p>}
+    {lobby ? <p>保存这个二维码，下次开桌也能用。进入大厅后输入房间号和口令。</p> :
+      local ? <p className="local">此链接和二维码仅本机可用。可在本机新标签页加入。</p> : <p>好友扫码或打开链接后加入，请单独告知口令。</p>}
     <input className="url" ref={field} aria-label="邀请链接" readOnly value={url} onFocus={e=>e.target.select()}/>
-    <button id="copy" className="primary gold" onClick={copy}><Icon id="copy"/>{label}</button>
+    <button id="copy" className="primary gold" onClick={copy}><Icon id="copy"/>{label||(lobby?'复制固定大厅链接':'复制邀请链接')}</button>
   </div>
 }
 
