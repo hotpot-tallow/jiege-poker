@@ -1,0 +1,31 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { join } from 'node:path'
+import { checkRoute, quickUrl } from '../app/cloudflared.js'
+import { listen, project } from '../app/http.js'
+
+describe('launcher and HTTP boundary', () => {
+  let table: Awaited<ReturnType<typeof listen>>
+  const signal = new AbortController().signal
+  beforeAll(async () => {
+    table = await listen(0, () => null, join(project, 'designs/astra'))
+  })
+  afterAll(async () => { await table?.close() })
+  it('pins the Cloudflare host and checks the actual server identity', async () => {
+    expect(quickUrl(' |  https://abc-123.trycloudflare.com  | ')).toBe('https://abc-123.trycloudflare.com')
+    expect(quickUrl('https://abc.trycloudflare.com.other.example/')).toBeUndefined()
+    expect(quickUrl('https://api.trycloudflare.com:9000/')).toBeUndefined()
+    expect(await checkRoute(table.address, table.instance, signal, 1)).toBe(true)
+    expect(await checkRoute(table.address, 'wrong-instance', signal, 1)).toBe(false)
+  })
+  it('serves the static entry and denies unrelated local files and foreign origins', async () => {
+    const home = await fetch(table.address + '/?room=123456')
+    expect(home.status).toBe(200)
+    expect(home.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+    for (const path of ['/package.json', '/.local/results.sqlite', '/app/main.ts', '/.git/config']) {
+      expect((await fetch(table.address + path)).status).toBe(404)
+    }
+    for (const path of ['/', '/socket.io/?EIO=4&transport=polling']) {
+      expect((await fetch(table.address + path, { headers: { origin: 'https://example.org' } })).status).toBe(403)
+    }
+  })
+})

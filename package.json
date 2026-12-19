@@ -11,7 +11,9 @@
     "online": "tsx app/main.ts --online",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "test:ui": "tsx tests/browser.ts"
+    "test:ui": "tsx tests/browser.ts",
+    "test:rules": "tsx tests/simulate.ts",
+    "test:online": "tsx tests/online.ts"
   },
   "dependencies": {
     "express": "5.3.0",

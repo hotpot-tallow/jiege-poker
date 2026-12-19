@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#ea580c"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">德</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>杰哥扑克</title>
+  <defs>
+    <linearGradient id="felt" x2=".3" y2="1"><stop stop-color="#136350"/><stop offset="1" stop-color="#091a1b"/></linearGradient>
+    <linearGradient id="gold" x2=".2" y2="1"><stop stop-color="#fff2b0"/><stop offset=".6" stop-color="#ffc858"/><stop offset="1" stop-color="#de8722"/></linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#felt)"/>
+  <rect x="5" y="5" width="118" height="118" rx="26" fill="none" stroke="#e9bd71" stroke-width="2"/>
+  <g transform="translate(14 18)" fill="url(#gold)">
+    <path fill-rule="evenodd" d="M8 8Q28 13 37 25Q50 21 63 25Q74 13 92 8L90 48Q96 79 50 89Q4 79 10 48ZM17 26l3 15 7-9ZM83 26L73 32l7 9ZM19 47Q25 67 45 57Q35 47 19 47ZM81 47Q65 47 55 57Q75 67 81 47ZM44 66l6 6 6-6Z"/>
+    <path d="M50 0l5 9-5 9-5-9zM13 59l-13-4v5l13 3zM87 59l13-4v5l-13 3zM15 68L1 70v4l16-3zM85 68l14 2v4l-16-3z"/>
+  </g>
 </svg>
