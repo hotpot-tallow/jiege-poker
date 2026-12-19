@@ -90,6 +90,27 @@ it('nine seats, observer privacy, simultaneous commands and a complete multiway 
   expect(done.history[0].handNo).toBe(1)
 })
 
+it('does not force a second consecutive big blind on transition to heads-up', async () => {
+  const { host, room: id } = await room(3)
+  const sb = await client()
+  const bb = await client()
+  await sb.must({ type: 'join', room: id, password, name: '小盲', spectate: false })
+  await bb.must({ type: 'join', room: id, password, name: '大盲', spectate: false })
+  await host.must({ type: 'start' })
+  const first = await host.until(ready)
+  expect(first.hand!.actor).toBe(first.me)
+  await host.must({ type: 'act', turnId: first.turnId, action: { type: 'fold' } })
+  const second = await sb.until(v => v.hand?.actor === v.me)
+  await sb.must({ type: 'act', turnId: second.turnId, action: { type: 'fold' } })
+  await host.until(v => v.hand?.street === 'finished')
+  await host.must({ type: 'leave' })
+  await sb.until(v => v.host === v.me)
+  await sb.must({ type: 'start' })
+  const headsUp = await sb.until(v => v.handNo === 2)
+  expect(headsUp.hand!.dealer).toBe(first.hand!.bb)
+  expect(headsUp.hand!.bb).toBe(first.hand!.sb)
+})
+
 it('restores a private seat after disconnect, rejects stale actions and rotates the button', async () => {
   const { host, room: id } = await room(2)
   const guest = await client()

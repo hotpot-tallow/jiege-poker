@@ -1,0 +1,164 @@
+// Exercise the compiled app at a loopback-only random port with an in-memory DB.
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { chromium, type Page } from 'playwright-core'
+import jsQR from 'jsqr'
+import { listen, project } from '../app/http.js'
+import { attachRooms } from '../server/index.js'
+
+const dir = join(project, 'output/playwright')
+mkdirSync(dir, { recursive: true })
+const executablePath = [
+  process.env.CHROME_PATH, chromium.executablePath(),
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  '/usr/bin/chromium', '/usr/bin/google-chrome',
+].find(file => file && existsSync(file))
+if (!executablePath) throw new Error('找不到 Chrome 或 Edge，请设置 CHROME_PATH。')
+const browser = await chromium.launch({ executablePath, headless: true })
+const table = await listen(0, () => null)
+const stopRooms = attachRooms(table.io, { dbPath: ':memory:', inviteBase: () => null })
+const errors: string[] = []
+const password = 'demo-test'
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const hole = (page: Page) => page.locator('.hole svg[role=img]').evaluateAll(els => els.map(el => el.ariaLabel))
+async function snap(page: Page, name: string) {
+  await page.screenshot({ path: join(dir, name + '.png'), animations: 'disabled' })
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1))
+}
+async function open(width: number, height: number, link = table.address) {
+  const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 })
+  page.setDefaultTimeout(7000)
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
+  await page.goto(link)
+  assert.match(await page.title(), /杰哥扑克/)
+  await page.getByText('已连接', { exact: true }).waitFor({ state: 'attached' })
+  return page
+}
+async function identify(page: Page, name: string) {
+  await page.locator('input[name=name]').fill(name)
+  await page.locator('input[name=password]').fill(password)
+}
+async function readInvite(page: Page) {
+  await button(page, '邀请好友').click()
+  const link = await page.getByLabel('邀请链接', { exact: true }).inputValue()
+  assert.equal(new URL(link).origin, table.address)
+  assert.match(new URL(link).search, /^\?room=\d{6}$/)
+  const code = await page.getByAltText('邀请二维码').evaluate(async (img: HTMLImageElement) => {
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    return { data: [...ctx.getImageData(0, 0, canvas.width, canvas.height).data], side: canvas.width }
+  })
+  assert.equal(jsQR(new Uint8ClampedArray(code.data), code.side, code.side)?.data, link)
+  await button(page, '关闭').click()
+  return link
+}
+
+try {
+  const host = await open(1440, 900)
+  await snap(host, 'desktop-home')
+  await button(host, '创建房间').click()
+  await identify(host, '杰哥')
+  await host.locator('select[name=maxPlayers]').selectOption({ label: '9 人' })
+  await host.locator('select[name=seconds]').selectOption({ label: '60 秒' })
+  await button(host, '确认创建').click()
+  await button(host, '开始游戏').waitFor()
+  const invitation = await readInvite(host)
+  table.io.emit('invitation', { status: 'checking' })
+  await button(host, '邀请好友').click()
+  await host.getByText(/正在验证外网链接/).waitFor()
+  assert.equal(await host.getByAltText('邀请二维码').count(), 0)
+  table.io.emit('invitation', { status: 'ready', url: 'https://example.invalid' })
+  const publicLink = host.getByLabel('邀请链接', { exact: true })
+  await publicLink.waitFor()
+  assert.equal(await publicLink.inputValue(), invitation.replace(table.address, 'https://example.invalid'))
+  table.io.emit('invitation', { status: 'unavailable' })
+  await host.getByText(/外网通道未连接/).waitFor()
+  await button(host, '关闭').click()
+  table.io.emit('invitation', { status: 'ready', url: table.address })
+  const guest = await open(390, 844)
+  await snap(guest, 'phone-home')
+  await guest.goto(invitation)
+  await identify(guest, '小鱼')
+  await button(guest, '确认加入').click()
+  await button(guest, '分享房间').waitFor()
+  const observer = await open(728, 820, invitation)
+  await identify(observer, '兔子')
+  await observer.getByRole('checkbox').check()
+  await button(observer, '旁观牌局').click()
+  await observer.getByText('正在旁观').waitFor()
+  await button(host, '开始游戏').click()
+  await guest.locator('.hole').waitFor()
+  await host.locator('#call:enabled').waitFor()
+  const first = await hole(host), second = await hole(guest)
+  assert.equal(new Set([...first,...second]).size, 4)
+  assert.deepEqual(await hole(observer), [])
+  await guest.reload()
+  await guest.locator('.hole').waitFor()
+  assert.deepEqual(await hole(guest), second)
+  await guest.context().setOffline(true)
+  await guest.getByText('正在重连…').waitFor()
+  await guest.context().setOffline(false)
+  await guest.getByText('正在重连…').waitFor({ state: 'hidden' })
+  await host.locator('.seat.offline').waitFor({ state: 'hidden' })
+  assert.deepEqual(await hole(guest), second)
+  await host.locator('#call').click()
+  await guest.locator('#call:enabled').click()
+  await guest.locator('.board [role=img]').nth(2).waitFor()
+  await snap(guest, 'phone-flop')
+  await snap(host, 'desktop-flop')
+  await button(guest, '½ 池').click()
+  await guest.locator('#raise').click()
+  await host.locator('#call:enabled').click()
+  await guest.locator('.board [role=img]').nth(3).waitFor()
+  await guest.locator('.presets button').filter({ hasText: '全下' }).click()
+  await guest.locator('#raise').click()
+  await host.locator('#call:enabled').click()
+  for (const p of [host, guest, observer]) {
+    await button(p, '查看本手结算').waitFor()
+    assert.equal(await p.locator('#total').innerText(), '4,000')
+  }
+  await button(guest, '查看本手结算').click()
+  await guest.getByText('摊牌手牌').waitFor()
+  await snap(guest, 'phone-result')
+  await button(guest, '关闭').click()
+  await button(observer, '入座').click()
+  await observer.locator('.seat.mine').waitFor()
+  await button(host, '成员管理').click()
+  await host.locator('dialog .member').filter({ hasText: '小鱼' }).getByText('补码').click()
+  await button(host, '确认补码').click()
+  await host.locator('dialog .member').first().waitFor()
+  await button(host, '关闭').click()
+  for (const name of ['阿哲', '大熊', '小七', '阿福', '阿猫', '阿虎']) {
+    const page = await open(728, 820, invitation)
+    await identify(page, name)
+    await button(page, '确认加入').click()
+    await page.locator('.seat.mine').waitFor()
+  }
+  await button(host, '成员管理').click()
+  await host.locator('dialog .member').filter({ hasText:'杰哥' }).getByText('补码').click()
+  await button(host, '确认补码').click()
+  await host.locator('dialog .member').nth(8).waitFor()
+  await button(host, '关闭').click()
+  await button(host, '下一手').click()
+  await guest.getByText('翻牌前', {exact:true}).waitFor()
+  assert.equal(await guest.locator('.seat[data-seat]').count(), 9)
+  await snap(guest, 'phone-nine')
+  await snap(host, 'desktop-nine')
+  await snap(observer, 'tablet-nine')
+  assert.deepEqual(errors, [])
+  console.log('Browser checks passed: lobby, decoded QR, live invitation, join, spectator, reload, offline recovery, showdown, rebuy and 9 seats.')
+} catch (error) {
+  console.error(errors.slice(0, 4))
+  throw error
+} finally {
+  await browser.close()
+  stopRooms()
+  await table.close()
+}

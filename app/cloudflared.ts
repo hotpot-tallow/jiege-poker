@@ -90,9 +90,11 @@ export function connectTunnel(binary: string, address: string, signal: AbortSign
   })
 }
 
-// DNS propagation may lag the connector. Verify the exact server instance before sharing.
-export async function checkRoute(base: string, instance: string, signal: AbortSignal, attempts = 8) {
-  for (let i = 0; i < attempts; i++) {
+// The connector may register well before HTTPS can reach the edge. Keep the
+// same URL during propagation and verify that it reaches this exact server.
+export async function checkRoute(base: string, instance: string, signal: AbortSignal, attempts = 36) {
+  const until = Date.now() + 150_000
+  for (let i = 0; i < attempts && Date.now() < until; i++) {
     signal.throwIfAborted()
     try {
       const res = await fetch(base + '/healthz', {
@@ -100,7 +102,7 @@ export async function checkRoute(base: string, instance: string, signal: AbortSi
       })
       if (res.ok && (await res.json() as { instance: string }).instance === instance) return true
     } catch { /* A new tunnel can take time to become reachable. */ }
-    if (i + 1 < attempts) await delay(1500, undefined, { signal })
+    if (i + 1 < attempts) await delay(Math.min(5000, 1000 + i * 750), undefined, { signal })
   }
   return false
 }

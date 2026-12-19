@@ -47,10 +47,13 @@ export type Command =
   | { type: 'remove'; playerId: string } // host removes member between hands
   | { type: 'react'; emoji: string }
 export type Reply = { ok: true; session?: Session } | { ok: false; error: string }
+export type Invitation = { status: 'checking' | 'unavailable' } |
+  { status: 'ready' | 'unverified'; url: string }
 export interface ToServer {
   command: (cmd: Command, ack: (reply: Reply) => void) => void
 }
 export interface ToClient {
+  invitation: (info: Invitation) => void
   state: (state: RoomView) => void
   removed: (reason: string) => void
   reaction: (event: { id: string; emoji: string }) => void
