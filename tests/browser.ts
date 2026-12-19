@@ -41,6 +41,16 @@ async function identify(page: Page, name: string) {
   await page.locator('input[name=name]').fill(name)
   await page.locator('input[name=password]').fill(password)
 }
+async function duplicate(page: Page) {
+  // A same-origin opener copies sessionStorage, like duplicating a browser tab.
+  const tab = page.waitForEvent('popup')
+  await page.evaluate(() => { window.open(location.href, '_blank') })
+  const copy = await tab
+  copy.setDefaultTimeout(7000)
+  copy.on('pageerror', e => errors.push(e.message))
+  await copy.getByText('已连接', { exact: true }).waitFor({ state: 'attached' })
+  return copy
+}
 async function readInvite(page: Page) {
   await button(page, '邀请好友').click()
   const link = await page.getByLabel('邀请链接', { exact: true }).inputValue()
@@ -63,6 +73,7 @@ async function readInvite(page: Page) {
 try {
   const host = await open(1440, 900)
   await snap(host, 'desktop-home')
+  const lobbyCopy = await duplicate(host)
   await button(host, '创建房间').click()
   await identify(host, '杰哥')
   await host.locator('select[name=maxPlayers]').selectOption({ label: '9 人' })
@@ -70,6 +81,30 @@ try {
   await button(host, '确认创建').click()
   await button(host, '开始游戏').waitFor()
   const invitation = await readInvite(host)
+  await host.reload()
+  await button(host, '开始游戏').waitFor()
+  assert.equal(host.url(), invitation)
+  await lobbyCopy.close()
+  const roomCopy = await duplicate(host)
+  const room = new URL(invitation).searchParams.get('room')
+  assert.equal(await roomCopy.locator('input[name=room]').inputValue(), room)
+  assert.equal(await roomCopy.evaluate(() => sessionStorage.getItem('jiege.seat')), null)
+  await identify(roomCopy, '临时牌友')
+  await button(roomCopy, '确认加入').click()
+  await roomCopy.locator('.seat.mine').waitFor()
+  await roomCopy.goto('about:blank')
+  await host.locator('.seat.offline').waitFor()
+  await button(host, '成员管理').click()
+  await host.locator('dialog .member').filter({hasText:'临时牌友'}).getByText('移出').click()
+  await button(host, '确认移出').click()
+  await host.locator('dialog .member').first().waitFor()
+  await button(host, '关闭').click()
+  await roomCopy.goto(invitation)
+  await roomCopy.locator('dialog .feedback').filter({hasText:'会话已失效'}).waitFor()
+  assert.equal(roomCopy.url(), invitation)
+  assert.equal(await roomCopy.locator('input[name=room]').inputValue(), room)
+  assert.equal(await roomCopy.evaluate(() => sessionStorage.getItem('jiege.seat')), null)
+  await roomCopy.close()
   table.io.emit('invitation', { status: 'checking' })
   await button(host, '邀请好友').click()
   await host.getByText(/正在验证外网链接/).waitFor()
@@ -102,16 +137,17 @@ try {
   let resumes = 0
   table.io.once('connection', socket => {
     socket.use(([event, command, ack], next) => {
-      if (event === 'command' && command.type === 'resume' && ++resumes === 1) {
-        ack({ ok: false, error: '入房请求过多，请稍后重试。', retryable: true })
-        return
+      if (event === 'command' && command.type === 'resume') {
+        resumes++
+        if (resumes === 1) return ack({ ok: false, error: '入房请求过多，请稍后重试。', retryable: true })
+        if (resumes === 2) return ack({ ok: false, error: '临时服务异常' })
       }
       next()
     })
   })
   await guest.reload()
   await guest.locator('.hole').waitFor()
-  assert.equal(resumes, 2)
+  assert.equal(resumes, 3)
   assert.deepEqual(await hole(guest), second)
   await guest.context().setOffline(true)
   await guest.getByText('正在重连…').waitFor()
@@ -173,8 +209,33 @@ try {
   await snap(guest, 'phone-nine')
   await snap(host, 'desktop-nine')
   await snap(observer, 'tablet-nine')
+  await button(guest, '牌桌菜单').click()
+  await button(guest, '离开房间').click()
+  await guest.getByText(/离开将立即弃牌/).waitFor()
+  await button(guest, '确认离开').click()
+  await button(guest, '创建房间').waitFor()
+  await button(host, '战绩').click()
+  await host.getByText('小鱼（已离桌）', { exact: true }).waitFor()
+  await button(host, '关闭').click()
+  const connections: number[] = []
+  const backoff = new Promise<void>(resolve => {
+    function limitNext() {
+      table.io.once('connection', socket => {
+        connections.push(performance.now())
+        if (connections.length === 3) return resolve()
+        limitNext()
+        socket.disconnect()
+      })
+    }
+    limitNext()
+  })
+  await guest.reload()
+  await Promise.race([backoff, guest.waitForTimeout(7000)])
+  assert.equal(connections.length, 3)
+  assert(connections[1] - connections[0] >= 480)
+  assert(connections[2] - connections[1] >= 980)
   assert.deepEqual(errors, [])
-  console.log('Browser checks passed: lobby, decoded QR, live invitation, join, spectator, reload, offline recovery, showdown, rebuy and 9 seats.')
+  console.log('Browser checks passed: tab duplication, expired seats, invitations, spectator privacy, recovery, showdown, 9 funded seats, departure history and server backoff.')
 } catch (error) {
   console.error(errors.slice(0, 4))
   throw error

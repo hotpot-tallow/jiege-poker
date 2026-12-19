@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { join } from 'node:path'
+import { io } from 'socket.io-client'
 import { checkRoute, quickUrl } from '../app/cloudflared.js'
 import { listen, project } from '../app/http.js'
 
@@ -27,5 +28,29 @@ describe('launcher and HTTP boundary', () => {
     for (const path of ['/', '/socket.io/?EIO=4&transport=polling']) {
       expect((await fetch(table.address + path, { headers: { origin: 'https://example.org' } })).status).toBe(403)
     }
+  })
+  it('separates visitor rate limits on the active tunnel and ignores visitor headers on local requests', async () => {
+    const origin = 'https://test-only.trycloudflare.com'
+    const app = await listen(0, () => origin, join(project, 'designs/astra'))
+    async function source(viaTunnel: boolean, client: string) {
+      const base = viaTunnel ? origin : app.address
+      const peer = io(app.address, {
+        transports: ['websocket'], forceNew: true, autoConnect: false, reconnection: false,
+        extraHeaders: { Host: new URL(base).host, Origin: base, 'CF-Connecting-IP': client },
+      })
+      try {
+        return await new Promise<string | undefined>((resolve, reject) => {
+          app.io.once('connection', socket => resolve(socket.data.entrySource))
+          peer.once('connect_error', reject)
+          peer.connect()
+        })
+      } finally { peer.disconnect() }
+    }
+    try {
+      expect(await source(false, '192.0.2.1')).toBeUndefined()
+      expect(await source(true, '192.0.2.1')).toBe('tunnel:192.0.2.1')
+      expect(await source(true, '2001:db8::1')).toBe('tunnel:2001:db8::1')
+      expect(await source(true, '192.0.2.1, 192.0.2.2')).toBe('tunnel:unknown')
+    } finally { await app.close() }
   })
 })

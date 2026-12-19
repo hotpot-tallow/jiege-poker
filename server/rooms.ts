@@ -71,6 +71,7 @@ interface Connection {
 }
 
 class CommandError extends Error {}
+class InvalidSession extends CommandError {}
 class EntryBusy extends CommandError {
   constructor() { super('入房请求过多，请稍后重试。') }
 }
@@ -150,7 +151,7 @@ export function attachRoomHandlers(
   }
 
   function allowEntry(socket: RoomSocket): void {
-    const source = socket.handshake.address
+    const source = socket.data?.entrySource ?? socket.handshake.address
     const now = Date.now()
     let bucket = authSources.get(source)
     if (!bucket) {
@@ -304,12 +305,16 @@ export function attachRoomHandlers(
   }
 
   function enter(connection: Connection, command: Extract<Command, { type: 'create' | 'join' | 'resume' }>) {
-    allowEntry(connection.socket)
     if (command.type === 'resume') {
       const room = rooms.get(command.room)
       const tokenHash = hashToken(command.token)
       const member = room && [...room.members.values()].find(entry => timingSafeEqual(entry.tokenHash, tokenHash))
-      if (!room || !member) throw new CommandError('会话已失效，请重新加入房间。')
+      // The per-connection command limit still applies. A valid credential
+      // must work even if a shared network has exhausted its entry quota.
+      if (!room || !member) {
+        allowEntry(connection.socket)
+        throw new InvalidSession('会话已失效，请重新加入房间。')
+      }
       if (connection.membership && connection.membership.member !== member) {
         throw new CommandError('请先离开当前房间。')
       }
@@ -318,6 +323,7 @@ export function attachRoomHandlers(
     }
 
     if (connection.membership) throw new CommandError('请先离开当前房间。')
+    allowEntry(connection.socket)
     if (command.type === 'create') {
       if (rooms.size >= MAX_ROOMS) throw new CommandError('房间数已达上限，请稍后重试。')
       let code: string
@@ -477,7 +483,9 @@ export function attachRoomHandlers(
 
   function onConnection(socket: RoomSocket): void {
     if (connections.size >= MAX_CONNECTIONS) {
-      socket.disconnect(true)
+      // Deliver the namespace disconnect before the client closes its
+      // transport, even when the initial polling upgrade is still in flight.
+      socket.disconnect()
       return
     }
     const now = Date.now()
@@ -505,9 +513,13 @@ export function attachRoomHandlers(
       try {
         outcome = dispatch(connection, parsed.data)
       } catch (error) {
-        if (!(error instanceof CommandError)) console.error('处理房间命令失败。', error)
-        if (error instanceof EntryBusy) ack({ ok: false, error: error.message, retryable: true })
-        else ack({ ok: false, error: error instanceof CommandError ? error.message : '房间暂时无法完成操作。' })
+        if (error instanceof InvalidSession) ack({ ok: false, error: error.message, invalidSession: true })
+        else if (error instanceof EntryBusy) ack({ ok: false, error: error.message, retryable: true })
+        else if (error instanceof CommandError) ack({ ok: false, error: error.message })
+        else {
+          console.error('处理房间命令失败。', error)
+          ack({ ok: false, error: '房间暂时无法完成操作。', retryable: true })
+        }
         return
       }
       ack(outcome.session ? { ok: true, session: outcome.session } : { ok: true })

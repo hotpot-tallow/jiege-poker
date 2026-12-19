@@ -25,7 +25,7 @@ try {
   peers.push(host, friend)
   await Promise.all(peers.map(p => p.connect()))
   const password = randomBytes(12).toString('hex')
-  await host.must({ type: 'create', name: '本地测试', settings: defaults, password })
+  await host.must({ type: 'create', name: '本地测试', settings: { ...defaults, seconds: 60 }, password })
   const { room, inviteBase } = await host.until(() => true)
   assert.equal(inviteBase, url)
   const page = await fetch(url + '/?room=' + room, { signal: AbortSignal.timeout(10000) })
@@ -37,6 +37,15 @@ try {
     assert(v.hand!.players.every(p => p.cards.length === (p.id === v.me ? 2 : 0)))
   }
   const { hand, turnId } = views[0]
+  friend.socket.disconnect()
+  await host.until(v => v.members.some(m => m.id === views[1].me && !m.online))
+  friend.state = undefined
+  await friend.connect()
+  await friend.must({ type: 'resume', ...friend.session! })
+  const restored = await friend.until(v => v.me === views[1].me)
+  assert.equal(restored.turnId, turnId)
+  assert.equal(restored.deadline, views[1].deadline)
+  assert.deepEqual(restored.hand, views[1].hand)
   const actor = peers.find(p => p.state!.me === hand!.actor)!
   await actor.must({ type: 'act', turnId, action: { type: 'raise', to: defaults.buyIn } })
   const other = actor === host ? friend : host
@@ -45,7 +54,7 @@ try {
   const results = await Promise.all(peers.map(p => p.until(v => v.hand?.street === 'finished')))
   assert.deepEqual(results[0].hand!.awards, results[1].hand!.awards)
   assert.equal(results[1].hand!.pot, defaults.buyIn * 2)
-  console.log('Public HTTPS, WebSocket, join, private cards, all-in and matching results passed.')
+  console.log('Public HTTPS, WebSocket, join, private cards, reconnect, all-in and matching results passed.')
 } finally {
   for (const peer of peers) peer.socket.disconnect()
   lifetime.abort()

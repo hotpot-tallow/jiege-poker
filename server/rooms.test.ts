@@ -380,6 +380,29 @@ it('preserves the loss of a busted player even if they rejoin with the same or a
   expect([...winner.state.members, ...winner.state.departed].reduce((sum,m)=>sum+m.stack-m.totalBuyIn, 0)).toBe(0)
 })
 
+it('bounds departure history and carries older chips into a single balanced total', () => {
+  vi.useFakeTimers()
+  const { connect } = harness({ finishAfter: 1 })
+  const host = connect()
+  const session = create(host, 2)
+  const guest = connect()
+  enter(guest, session, '首位牌友')
+  host.must({ type: 'start' })
+  host.must(act(host, { type: 'fold' }))
+  host.must({ type: 'remove', playerId: guest.state.me })
+  for (let i = 0; i < 52; i++) {
+    vi.advanceTimersByTime(500)
+    enter(guest, session, '新座位' + i)
+    host.must({ type: 'rebuy', playerId: guest.state.me })
+    guest.must({ type: 'leave' })
+  }
+  expect(host.state.departed).toHaveLength(50)
+  expect(host.state.departed.at(-1)).toMatchObject({ id: '', stack: 8010, totalBuyIn: 8000 })
+  const rows = [...host.state.members, ...host.state.departed]
+  expect(rows.reduce((sum, row) => sum + row.stack - row.totalBuyIn, 0)).toBe(0)
+  expect(rows.reduce((sum, row) => sum + row.totalBuyIn, 0)).toBe(54 * settings.buyIn)
+})
+
 it('stores one public chip result per hand and opens old records without restoring live seats', () => {
   const dbPath = databasePath()
   const table = harness({ dbPath, finishAfter: 1 })
@@ -437,7 +460,7 @@ it('keeps a settled hand and retries a temporarily locked result without duplica
   }
 })
 
-it('distinguishes a throttled reconnection from an invalid seat', () => {
+it('restores a valid seat even when the shared network entry limit is exhausted', () => {
   vi.useFakeTimers()
   const { connect } = harness()
   const host = connect()
@@ -447,12 +470,11 @@ it('distinguishes a throttled reconnection from an invalid seat', () => {
   for (let i = 0; i < 59; i++) {
     const peer = connect()
     const result = peer.request({ ...resume, token: 'X'.repeat(43) })
-    expect(result).toEqual({ ok: false, error: '会话已失效，请重新加入房间。' })
+    expect(result).toEqual({ ok: false, error: '会话已失效，请重新加入房间。', invalidSession: true })
     peer.disconnect()
   }
   const guest = connect()
-  expect(guest.request(resume)).toMatchObject({ ok: false, retryable: true })
-  vi.advanceTimersByTime(500)
+  expect(guest.request({ ...resume, token: 'X'.repeat(43) })).toMatchObject({ ok: false, retryable: true })
   expect(guest.must(resume).session).toEqual(session)
   expect(guest.state.me).toBe(host.state.me)
 })

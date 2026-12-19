@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { isIP } from 'node:net'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -56,6 +57,16 @@ export async function listen(port: number, publicUrl: () => string | null, webRo
     serveClient: false,
     maxHttpBufferSize: 8192,
     allowRequest(req, cb) { cb(null, allowed(req.headers.host, req.headers.origin)) },
+  })
+  // Only the local connector for this exact public host may provide a
+  // visitor address. Use it for throttling only, never as a player identity.
+  io.use((socket, next) => {
+    const { address, headers } = socket.handshake
+    if (address === '127.0.0.1' && publicUrl() === 'https://' + headers.host) {
+      const client = headers['cf-connecting-ip']
+      socket.data.entrySource = 'tunnel:' + (typeof client === 'string' && isIP(client) ? client : 'unknown')
+    }
+    next()
   })
   http.listen(port, '127.0.0.1')
   await once(http, 'listening')

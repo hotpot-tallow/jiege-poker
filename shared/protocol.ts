@@ -48,7 +48,8 @@ export type Command =
   | { type: 'rebuy'; playerId: string } // host grants a new or additional buy-in between hands
   | { type: 'remove'; playerId: string } // host removes member between hands
   | { type: 'react'; emoji: string }
-export type Reply = { ok: true; session?: Session } | { ok: false; error: string; retryable?: true }
+export type Reply = { ok: true; session?: Session } |
+  { ok: false; error: string; retryable?: true; invalidSession?: true }
 export type Invitation = { status: 'checking' | 'unavailable' } |
   { status: 'ready' | 'unverified'; url: string }
 export interface ToServer {

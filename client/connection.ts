@@ -19,39 +19,38 @@ export function setRoomURL(room?: string) {
   history.replaceState(null, '', url)
 }
 
-function savedSession(): Session | null {
+// The public nonce identifies one local seat copy. Never broadcast the token.
+type LocalSession = Session & { nonce: string }
+function savedSession(): LocalSession | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null')
-    if (saved && saved.room === linkedRoom() && typeof saved.token === 'string') return saved
+    if (saved && saved.room === linkedRoom() && /^\d{6}$/.test(saved.room) &&
+        typeof saved.token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(saved.token)) {
+      return { room: saved.room, token: saved.token, nonce: saved.nonce || crypto.randomUUID() }
+    }
   } catch { /* Session storage may be unavailable in private browsing. */ }
   return null
 }
 
-// A duplicated tab inherits a copy of sessionStorage. Give the new tab an
-// independent seat if the original still owns this tab's random identifier.
-function checkDuplicate(onReady: (duplicate:boolean) => void) {
+// A copied lobby owns no seat. Only the same active seat can veto a resume.
+function checkDuplicate(current: () => LocalSession | null, onReady: (duplicate:boolean) => void) {
   if (!('BroadcastChannel' in window)) {
     onReady(false)
     return
   }
-  let id: string
-  try {
-    id = sessionStorage.getItem('jiege.tab') || String(Math.random())
-    sessionStorage.setItem('jiege.tab', id)
-  } catch { onReady(false); return }
   const channel = new BroadcastChannel('jiege.tabs')
-  let waiting = !!savedSession()
+  const initial = current()
+  let waiting = !!initial
   channel.onmessage = ({data}) => {
-    if (data.id !== id) return
+    const id = current()?.nonce
+    if (!id || data?.id !== id) return
     if (data.type === 'probe' && !waiting) channel.postMessage({type:'taken', id})
     if (data.type === 'taken' && waiting) {
       waiting = false
-      id = String(Math.random())
-      sessionStorage.setItem('jiege.tab', id)
       onReady(true)
     }
   }
-  if (waiting) channel.postMessage({type:'probe', id})
+  if (initial) channel.postMessage({type:'probe', id:initial.nonce})
   else onReady(false)
   const timer = window.setTimeout(() => {
     if (waiting) { waiting = false; onReady(false) }
@@ -66,7 +65,8 @@ export function useConnection() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [bubble, setBubble] = useState<Bubble>()
-  const session = useRef(savedSession())
+  const [initialSession] = useState(savedSession)
+  const session = useRef(initialSession)
   const transport = useRef<Socket<ToClient, ToServer> | null>(null)
   const inFlight = useRef(false)
   const serial = useRef(0)
@@ -77,13 +77,15 @@ export function useConnection() {
     if (message) noticeTimer.current = window.setTimeout(() => setNotice(''), 4800)
   }, [])
 
-  const save = useCallback((data: Session | null) => {
-    session.current = data
+  const save = useCallback((data: Session | null, keepRoom = false) => {
+    session.current = data && {
+      ...data, nonce: session.current?.token === data.token ? session.current.nonce : crypto.randomUUID(),
+    }
     try {
-      if (data) sessionStorage.setItem(storageKey, JSON.stringify(data))
+      if (data) sessionStorage.setItem(storageKey, JSON.stringify(session.current))
       else sessionStorage.removeItem(storageKey)
     } catch { if (data) notify('浏览器未允许保存会话，刷新后可能无法恢复座位') }
-    setRoomURL(data?.room)
+    if (!keepRoom) setRoomURL(data?.room)
     if (!data) { setView(null); setBubble(undefined) }
   }, [notify])
 
@@ -97,9 +99,9 @@ export function useConnection() {
     const generation = serial.current
     try {
       let reply = await socket.timeout(10000).emitWithAck('command', command)
-      // Players reaching us through the same tunnel can share an entry limit.
-      // A temporary refusal must not erase the tab's only seat credential.
-      while (command.type === 'resume' && !reply.ok && reply.retryable) {
+      // Only an explicit invalid-session response can revoke local credentials.
+      // Never replay game actions or buy-ins on a failed acknowledgement.
+      while (command.type === 'resume' && !reply.ok && !reply.invalidSession) {
         if (generation !== serial.current) return false
         await new Promise(resolve => window.setTimeout(resolve, 750 + Math.random() * 1250))
         if (generation !== serial.current || !socket.connected) return false
@@ -107,7 +109,7 @@ export function useConnection() {
       }
       if (generation !== serial.current) return false
       if (!reply.ok) {
-        if (command.type === 'resume') save(null)
+        if (command.type === 'resume' && reply.invalidSession) save(null, true)
         notify(reply.error)
         return false
       }
@@ -132,22 +134,39 @@ export function useConnection() {
   useEffect(() => {
     const socket: Socket<ToClient,ToServer> = io({ autoConnect:false })
     transport.current = socket
+    let backoff = 500
+    let reconnectTimer: number | undefined
+    let stableTimer: number | undefined
+    const clearTimers = () => {
+      window.clearTimeout(reconnectTimer)
+      window.clearTimeout(stableTimer)
+    }
     const reset = () => {
       serial.current++
       inFlight.current = false
       setBusy(false)
     }
     socket.on('connect', () => {
+      clearTimers()
+      // A full server accepts the transport then immediately disconnects it.
+      // Only a sustained connection should reset our backoff.
+      stableTimer = window.setTimeout(() => { backoff = 500 }, 5000)
       if (session.current) {
         setStatus('resuming')
-        void send({type:'resume', ...session.current})
+        const { room, token } = session.current
+        void send({type:'resume', room, token})
       } else setStatus('online')
     })
     socket.on('connect_error', () => setStatus('retry'))
     socket.on('disconnect', reason => {
+      clearTimers()
       reset()
       setStatus('retry')
-      if (reason === 'io server disconnect') socket.connect()
+      if (reason === 'io server disconnect') {
+        const wait = Math.min(5000, backoff + Math.random() * 400)
+        reconnectTimer = window.setTimeout(() => socket.connect(), wait)
+        backoff = Math.min(5000, backoff * 2)
+      }
     })
     socket.on('state', setView)
     socket.on('invitation', setInvitation)
@@ -159,19 +178,17 @@ export function useConnection() {
     })
     let reactionId = 0
     socket.on('reaction', event => setBubble({...event, serial:++reactionId}))
-    const close = checkDuplicate(duplicate => {
-      if (duplicate) {
-        session.current = null
-        sessionStorage.removeItem(storageKey)
-      }
+    const close = checkDuplicate(() => session.current, duplicate => {
+      if (duplicate) save(null, true)
       socket.connect()
     })
-    const offline = () => socket.disconnect()
+    const offline = () => { clearTimers(); socket.disconnect() }
     const online = (e:PageTransitionEvent) => { if (e.persisted) socket.connect() }
     window.addEventListener('pagehide', offline)
     window.addEventListener('pageshow', online)
     return () => {
       serial.current++
+      clearTimers()
       window.removeEventListener('pagehide', offline)
       window.removeEventListener('pageshow', online)
       close?.()
