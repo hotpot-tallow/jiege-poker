@@ -16,8 +16,13 @@ export async function loadLobby(dir: string): Promise<Lobby | null> {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw error
   }
-  if (!/^https:\/\/jiege-poker\.[a-z0-9][a-z0-9-]*\.workers\.dev$/.test(url)) {
-    throw new Error('固定大厅地址格式有误。')
+  // Send the update key only to the two deployments controlled by this project.
+  if (url !== 'https://jiege-poker.jiege-poker.workers.dev') {
+    // Cloudflare may append a unique suffix if the project name is taken.
+    const domain = (await readFile(join(dir, 'pages-domain.txt'), 'utf8').catch(() => '')).trim()
+    if (!/^jiege-poker(-[a-z0-9]+)?\.pages\.dev$/.test(domain) || url !== 'https://' + domain) {
+      throw new Error('固定大厅地址格式有误。')
+    }
   }
   const { UPDATE_KEY: key } = JSON.parse(await readFile(join(dir, 'worker-key.json'), 'utf8'))
   if (typeof key !== 'string' || !/^[\w-]{43}$/.test(key)) throw new Error('固定大厅配置有误。')

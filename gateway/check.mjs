@@ -8,13 +8,17 @@ import { convertV4MiniflareOptions, Miniflare, Response } from 'miniflare'
 import { publishLobby } from '../app/lobby.ts'
 
 const config = JSON.parse(await readFile(new URL('wrangler.jsonc', import.meta.url), 'utf8'))
+const pages = JSON.parse(await readFile(new URL('../pages/wrangler.jsonc', import.meta.url), 'utf8'))
+const pagesScript = await readFile(new URL('../pages/public/_worker.js', import.meta.url), 'utf8')
+assert.equal(pages.services[0].service, config.name)
 const { outputText } = ts.transpileModule(await readFile(new URL(config.main, import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 })
 const key = randomBytes(32).toString('base64url')
 const servers = new Map()
 const requests = []
-const worker = new Miniflare(convertV4MiniflareOptions({
+const gateway = {
+  name: config.name,
   compatibilityDate: config.compatibility_date,
   modules: true, script: outputText,
   bindings: { UPDATE_KEY: key },
@@ -25,6 +29,13 @@ const worker = new Miniflare(convertV4MiniflareOptions({
     const instance = servers.get(address.origin)
     return instance ? Response.json({ instance }) : new Response(null, { status: 503 })
   },
+}
+const worker = new Miniflare(convertV4MiniflareOptions({
+  workers: [{
+    name: 'pages-entry', compatibilityDate: pages.compatibility_date,
+    modules: true, script: pagesScript,
+    serviceBindings: { [pages.services[0].binding]: pages.services[0].service },
+  }, gateway],
 }))
 try {
   const url = (await worker.ready).origin
@@ -49,6 +60,10 @@ try {
   assert.match(response.headers.get('cache-control'), /no-store/)
   assert.equal((await visit('/?room=not-a-room')).headers.get('location'), first + '/')
   assert.equal((await visit('/_lobby')).status, 404)
+  assert.equal((await visit('/worker-key.json')).status, 404)
+  assert.equal((await visit('/_worker.js')).status, 404)
+  const head = await fetch(url + room, { method: 'HEAD', redirect: 'manual' })
+  assert.equal(head.headers.get('location'), first + room)
   await assert.rejects(update(second, id2), /503/)
   assert.equal((await visit()).headers.get('location'), first + '/')
   servers.delete(first)
@@ -63,7 +78,7 @@ try {
   assert.equal((await visit()).headers.get('location'), second + '/')
   assert.equal((await visit(room)).headers.get('location'), second + room)
   assert(requests.every(([path, auth]) => path === '/healthz' && !auth))
-  console.log('Fixed lobby passed: authorization, validated targets, room links, offline page and restart.')
+  console.log('Pages → Worker passed: authorization, validated targets, room links, offline page and restart.')
 } finally {
   await worker.dispose()
 }

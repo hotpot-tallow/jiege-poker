@@ -15,13 +15,14 @@
 
 ## 手机和朋友使用固定入口
 
-- **长期收藏**　使用「邀请 → 固定大厅」，或保存项目目录里的「杰哥扑克-固定大厅.png」。打开后会跳到这次开桌的临时网址。请收藏原先的 `workers.dev` 链接，浏览器跳转后的 `trycloudflare.com` 地址只在本次启动期间有效。
+- **首次启用 Pages**　在已配置原 Worker 的电脑上双击「首次启用Pages.bat」。选择原 Cloudflare 账号，在浏览器中确认 Wrangler 的 Pages 授权。脚本仅发布 `pages/public` 里的入口，验证成功后会打印固定网址、更新二维码并切换下次启动时的分享地址。当前牌局无需重启。此步骤只需执行一次。
+- **长期收藏**　使用「邀请 → 固定大厅」，或保存项目目录里的「杰哥扑克-固定大厅.png」。启用 Pages 后请收藏 `pages.dev` 地址，浏览器跳转后的 `trycloudflare.com` 地址只在本次启动期间有效。未切换时继续使用原来的 `workers.dev` 入口。
 - **这次进房**　使用「邀请 → 邀请进房」生成带六位房间号的链接，朋友打开即可输入昵称和口令。换房后需要新的房间号。
 - **显示等待开桌**　先检查电脑是否在线、启动窗口是否显示「固定联机大厅」，再点「重新连接」。若启动窗口提示固定大厅更新失败，可以先发本次临时链接。多台电脑共用同一份配置时，最近成功更新的服务会接管入口。
 
-固定大厅由一次部署的 [Cloudflare Worker](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) 提供。每次联机启动时自动更新，日常游玩无需登录 Cloudflare。Worker 只记录当前隧道地址和随机服务标识，转发前会核对目标是否仍是这次启动的牌桌。服务不可用时显示等待页。房号只用于跳转，牌桌、发牌和战绩仍由本机处理。
+固定大厅由一次部署的 [Cloudflare Worker](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) 提供。[Pages 服务绑定](https://developers.cloudflare.com/pages/functions/bindings/#service-bindings)在云端调用该 Worker，手机可以从 Pages 直接跳转到游戏，不必访问 `workers.dev`。每次联机启动时自动更新，日常游玩无需登录 Cloudflare。Worker 只记录当前隧道地址和随机服务标识，转发前会核对目标是否仍是这次启动的牌桌。服务不可用时显示等待页。房号只用于跳转，牌桌、发牌和战绩仍由本机处理。
 
-本机配置在 `.local/lobby.txt` 和 `.local/worker-key.json`，两者均不进 Git。前者是可分享的网址，后者是私有更新密钥，切勿发给他人。重装前请妥善备份。未配置固定大厅的副本仍可使用临时链接。只有维护入口代码时才需要在项目目录运行 `npm ci --prefix gateway`、登录对应的 Cloudflare 账号并运行 `npm run deploy --prefix gateway`。
+本机配置在 `.local/`，不进 Git。 `lobby.txt` 是可分享的网址，`worker-key.json` 是私有更新密钥，切勿发给他人。启用 Pages 后还有 `pages-domain.txt` 和 `pages-created.txt` 用于校验正式域名和项目。重装前请妥善备份。未配置固定大厅的副本仍可使用临时链接。只有维护原 Worker 代码时才需要在项目目录运行 `npm ci --prefix gateway`、登录对应的 Cloudflare 账号并运行 `npm run deploy --prefix gateway`。
 
 ## 联机说明
 
