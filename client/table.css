@@ -7,6 +7,7 @@
 :is(.idle,.observing) .seat.front{left:50%!important;top:72%!important}
 .plaque{max-width:151rem}
 .name{width:128rem;text-align:center;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.name .icon{display:inline-block;vertical-align:-.11em;margin-right:.2em;width:1em;height:1em;color:var(--gold)}
 .rich .bank{font-size:17rem}
 .state{max-width:178rem;padding-inline:11rem;overflow:hidden;text-overflow:ellipsis;letter-spacing:0}
 .stake{color:#ffda80;font-weight:bold;display:inline-block;animation:chip .42s ease-out;margin-left:.36em}
@@ -136,17 +137,20 @@
 .emojis{position:absolute;display:grid;grid-template-columns:repeat(4,1fr);right:3vw;top:95%;font-size:28px;background:#0c2222fa;border:1px solid #9a8250;border-radius:16px;box-shadow:0 5px 26px #020805b0;padding:9px;gap:5px}
 .emojis button{width:49px;height:49px;border-radius:13px;background:#e8f6f113}
 @media(max-width:930px){
-  .tools .stats{display:none}
   .auxiliary{gap:15px}
   .auxiliary button{min-width:120px;height:48px}
   .auxiliary .primary{min-width:139px}
 }
 @media(max-width:830px){
   .tools>.tool[aria-label="音效"]{display:none}
-  .metadata .room,.metadata:before{display:none}
 }
 @media(max-width:600px){
-  .tools .history{display:none}
+  .tools{gap:6px}
+  .invite .icon,.tools .invite .more{display:none}
+  .metadata{flex-direction:column;align-items:flex-start;gap:2px;font-size:11px}
+  .metadata .num{font-size:12px}
+  .metadata .blinds{gap:4px}
+  header{gap:10px}
   .large .action:not(:first-child){font-size:14px}
   .large .amount{flex:1.65}
   .auxiliary{gap:8px;justify-content:space-between;min-height:52px}
@@ -160,14 +164,8 @@
 }
 @media(max-width:420px){
   .brand svg{width:29px;height:29px}
-  .brand b{font-size:15px}
-  .metadata{font-size:11px}
-  .metadata .num{font-size:12px}
-  .tools{gap:5px}
-  header{gap:7px;padding:0 9px}
-  .invite .icon{display:none}
 }
-@media(max-width:365px){.brand b{display:none}.auxiliary .primary{min-width:75px}.auxiliary button{padding-inline:9px}}
+@media(max-width:365px){.auxiliary .primary{min-width:75px}.auxiliary button{padding-inline:9px}}
 @media(max-height:544px){
   .foot-text{font-size:14px}
   .foot-text small{font-size:12px}
@@ -218,3 +216,32 @@ th{color:#e5d5af}
 .qr img{width:100%;display:block}
 @media(max-width:420px){td:not(:first-child){font-size:13px}th,td{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.bubble{animation:static-emoji 2s forwards!important}@keyframes static-emoji{0%,95%{opacity:1}100%{opacity:0}}}
+
+/* Keep chat and music reachable on compact tables. Other tools stay in the menu. */
+.tools>*,.music-row .tool{flex:none}
+.tool.music[aria-pressed=true]{background:#493c24;color:#ffdc91;box-shadow:inset 0 0 0 1px #be9652}
+.sound-settings{margin:0 0 16px;padding:0 12px;border-radius:15px;background:#071e20a8;border:1px solid #a7cab428}
+.music-row{display:flex;gap:10px;align-items:center;padding-block:10px;font-size:14px}
+.music-row+.music-row{border-top:1px solid #d1e9d91c}
+.music-row .tool{height:38px;width:38px;font-size:15px}
+.music-row small{font-size:12px;color:#aec9bd;margin-left:auto}
+.track-name{display:grid;gap:2px;white-space:nowrap}
+.track-name small{margin:0}
+.music-row .num{font-size:13px;text-align:right;min-width:34px;color:var(--gold)}
+.music-row input{flex:1;min-width:0;height:30px;accent-color:var(--gold);cursor:pointer;margin:0}
+.line>span{color:var(--gold)}
+@media(min-width:1101px) and (max-width:1199px){.tools{gap:8px}}
+@media(max-width:1060px){.tools .stats{display:none}}
+@media(max-width:995px){.metadata .room,.metadata:before{display:none}}
+@media(max-width:865px){.tools .history{display:none}}
+@media(min-width:601px) and (max-width:730px){.brand b{display:none}}
+@media(max-width:490px){.brand b{display:none}.tools{gap:5px}header{gap:7px;padding-inline:9px}}
+@media(max-width:397px){.brand{display:none}}
+@media(max-width:360px){
+  .tools{gap:4px}
+  .tools .tool{width:31px;height:33px;font-size:14px}
+  .tools .invite{padding:0 7px}
+  .metadata .blinds{gap:2px}
+  .lobby-tools{gap:6px;right:23px}
+  .lobby-status{left:23px}
+}

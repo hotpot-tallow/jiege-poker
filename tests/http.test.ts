@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { join } from 'node:path'
 import { io } from 'socket.io-client'
 import { checkRoute, quickUrl } from '../app/cloudflared.js'
+import { cpolarUrl, normalizeRegion } from '../app/cpolar.js'
 import { listen, project } from '../app/http.js'
 
 describe('launcher and HTTP boundary', () => {
@@ -17,6 +18,12 @@ describe('launcher and HTTP boundary', () => {
     expect(quickUrl('https://api.trycloudflare.com:9000/')).toBeUndefined()
     expect(await checkRoute(table.address, table.instance, signal, 1)).toBe(true)
     expect(await checkRoute(table.address, 'wrong-instance', signal, 1)).toBe(false)
+    expect(cpolarUrl('[:tunnel] Tunnel established at https://1a2b3c4d.r12.cpolar.top')).toBe('https://1a2b3c4d.r12.cpolar.top')
+    expect(cpolarUrl('Tunnel established at https://ab12.r3.nas.cpolar.cn')).toBe('https://ab12.r3.nas.cpolar.cn')
+    expect(cpolarUrl('http://1a2b3c4d.r12.cpolar.top')).toBeUndefined()
+    expect(cpolarUrl('https://1a2b3c4d.cpolar.top.evil.example/')).toBeUndefined()
+    expect(normalizeRegion('cn')).toBe('cn')
+    expect(normalizeRegion('invalid')).toBe('cn_top')
   })
   it('serves the static entry and denies unrelated local files and foreign origins', async () => {
     const home = await fetch(table.address + '/?room=123456')
@@ -51,6 +58,18 @@ describe('launcher and HTTP boundary', () => {
       expect(await source(true, '192.0.2.1')).toBe('tunnel:192.0.2.1')
       expect(await source(true, '2001:db8::1')).toBe('tunnel:2001:db8::1')
       expect(await source(true, '192.0.2.1, 192.0.2.2')).toBe('tunnel:unknown')
+      const xffPeer = io(app.address, {
+        transports: ['websocket'], forceNew: true, autoConnect: false, reconnection: false,
+        extraHeaders: { Host: new URL(origin).host, Origin: origin, 'X-Forwarded-For': '198.51.100.8, 10.0.0.1' },
+      })
+      try {
+        const xffSource = await new Promise<string | undefined>((resolve, reject) => {
+          app.io.once('connection', socket => resolve(socket.data.entrySource))
+          xffPeer.once('connect_error', reject)
+          xffPeer.connect()
+        })
+        expect(xffSource).toBe('tunnel:198.51.100.8')
+      } finally { xffPeer.disconnect() }
     } finally { await app.close() }
   })
 })

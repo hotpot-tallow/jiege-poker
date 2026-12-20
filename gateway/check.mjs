@@ -43,13 +43,13 @@ try {
   const update = (origin, instance, secret = key) =>
     publishLobby({ url, key: secret }, origin, instance, new AbortController().signal)
   const first = 'https://table-one.trycloudflare.com'
-  const second = 'https://table-two.trycloudflare.com'
+  const second = 'https://1a2b3c4d.r12.cpolar.top'
   const id1 = randomUUID(), id2 = randomUUID()
   const room = '/?room=001234'
   assert.equal((await visit()).status, 503)
   servers.set(first, id1)
   await assert.rejects(update(first, id1, 'x'.repeat(43)), /403/)
-  for (const invalid of ['http://localhost', first + '.example.com', first + '/foo', 'https://example.com']) {
+  for (const invalid of ['http://localhost', first + '.example.com', second + '.example.com', first + '/foo', 'https://example.com', 'http://abc.cpolar.top']) {
     await assert.rejects(update(invalid, id1), /400/)
   }
   assert.equal(requests.length, 0)

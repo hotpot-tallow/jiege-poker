@@ -4,11 +4,14 @@ import { spawn } from 'node:child_process'
 import { attachRooms } from '../server/index.js'
 import { listen, project } from './http.js'
 import { prepareBinary, connectTunnel, checkRoute } from './cloudflared.js'
+import { prepareCpolar, connectCpolar, resolveCpolarConfig } from './cpolar.js'
 import { connectLobby } from './lobby.js'
 import type { Invitation } from '../shared/protocol.js'
 
 const online = process.argv.includes('--online')
 const open = process.argv.includes('--open') && process.env.JIEGE_NO_OPEN !== '1'
+const tunnelArg = process.argv.find(arg => arg.startsWith('--tunnel='))?.slice('--tunnel='.length)
+const tunnelPref = (tunnelArg || process.env.JIEGE_TUNNEL || 'auto').toLowerCase()
 const port = Number(process.env.PORT ?? 3000)
 const data = join(project, '.local')
 
@@ -49,18 +52,32 @@ async function main() {
     }
     if (online) {
       const { signal } = lifetime
-      console.log('  可先在本机开房。正在连接并验证 Cloudflare 网址，可能需要两分钟…')
-      const binary = await prepareBinary(data, signal)
+      const cpolarCfg = tunnelPref === 'cloudflare' ? null : await resolveCpolarConfig(data)
+      if (tunnelPref === 'cpolar' && !cpolarCfg) {
+        throw new Error('未检测到 cpolar 令牌。请先双击「配置国内加速.bat」填入免费的 cpolar Authtoken。')
+      }
+      const useCpolar = Boolean(cpolarCfg)
       const route = new AbortController()
-      const address = await connectTunnel(binary, table.address, signal, () => {
+      const onLost = () => {
         route.abort()
         publicUrl = null
         announce({ status: 'unavailable' })
         console.error('  隧道已断开。当前牌局保留在本机，原外网邀请已失效。')
-      })
+      }
+      let address: string
+      if (useCpolar && cpolarCfg) {
+        console.log(`  可先在本机开房。正在连接 cpolar 国内加速通道（节点：${cpolarCfg.region}）…`)
+        const binary = await prepareCpolar(data, signal)
+        address = await connectCpolar(binary, table.address, cpolarCfg.configPath, cpolarCfg.region, signal, onLost)
+      } else {
+        console.log('  可先在本机开房。正在连接并验证 Cloudflare 网址，可能需要两分钟…')
+        console.log('  提示：如需国内低延迟直连，可双击「配置国内加速.bat」启用免费 cpolar 国内节点。')
+        const binary = await prepareBinary(data, signal)
+        address = await connectTunnel(binary, table.address, signal, onLost)
+      }
       publicUrl = address
       const checking = AbortSignal.any([signal, route.signal])
-      const reached = await checkRoute(address, table.instance, checking).catch(error => {
+      const reached = await checkRoute(address, table.instance, checking, useCpolar ? 12 : 36).catch(error => {
         if (!checking.aborted) throw error
         return false
       })
@@ -71,18 +88,19 @@ async function main() {
         fallback = true
         announce({ status: reached ? 'ready' : 'unverified', url: address, fixed: false })
         if (!reached) console.warn('  本机未能验证外网连接，建议先用手机移动网络试连。')
-        console.log((reached ? '  本次临时大厅  ' : '  待验证临时网址  ') + address)
+        console.log((useCpolar ? '  国内直连大厅  ' : reached ? '  本次临时大厅  ' : '  待验证临时网址  ') + address)
       }
       const fixed = await connectLobby(data, address, table.instance, checking, () => {
-        console.warn('  固定大厅尚未连通，正在重试。可先使用临时网址。')
+        console.warn('  固定大厅尚未连通，先使用当前公网直连网址。')
         temporary()
       }).catch(() => {
-        if (!checking.aborted) console.warn('  固定大厅更新失败，请检查网络和本机大厅配置。')
+        if (!checking.aborted) console.warn('  固定大厅更新失败，已使用当前直连网址。')
         return null
       })
       if (checking.aborted) return
       if (fixed) {
-        announce({ status: 'ready', url: fixed, fixed: true })
+        announce({ status: 'ready', url: fixed, fixed: true, directUrl: useCpolar ? address : undefined })
+        if (useCpolar) console.log('  国内直连网址  ' + address)
         console.log('  固定联机大厅  ' + fixed + '/')
       } else temporary()
       console.log('  在本机开房后点「邀请」，把房间链接和口令分别发给好友。')

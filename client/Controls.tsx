@@ -2,7 +2,8 @@
 import type { RoomView } from '../shared/protocol'
 import type { Action, HandView } from '../shared/game'
 import { Icon, money } from './Art'
-import type { Connection, Sound } from './connection'
+import type { Connection } from './connection'
+import type { Sound } from './audio'
 import type { Panel } from './Dialogs'
 
 type Props = {view:RoomView;net:Connection;sound:Sound;open:(panel:Panel)=>void}
@@ -80,7 +81,8 @@ export function Controls(props:Props) {
   }
   const empty = seated.some(m=>m.online && m.stack===0 && (m.id===me || host===me))
   const pending = seated.some(m=>m.online && !m.totalBuyIn && (m.id===me || (host===me&&!active)))
-  const status = spectator ? '正在旁观' : pending ? host===me?'请在管理中发码':'等待房主发码'
+  const awaitingHost = !active && members.some(m=>m.id===host && !m.online)
+  const status = awaitingHost ? '等待房主回来' : spectator ? '正在旁观' : pending ? host===me?'请在管理中发码':'等待房主发码'
     : active ? player?.folded?'已弃牌':player?.allIn?'已全下':'下一手入局'
     : empty ? host===me?'可在管理中补码':'等待房主补码'
     : ready<2?'等待玩家入座':host===me?'可以开始了':'等待房主开局'

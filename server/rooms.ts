@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { Server, Socket } from 'socket.io'
 import type { Action, Entrant, Hand, HandStart, HandView } from '../shared/game.js'
-import type { Command, Member, Reply, RoomView, Session, Settings, ToClient, ToServer } from '../shared/protocol.js'
+import { chatLimit, type ChatMessage, type Command, type Member, type Reply, type RoomView, type Session, type Settings, type ToClient, type ToServer } from '../shared/protocol.js'
 import { commandSchema } from './commands.js'
 import { openResults, type HandResult } from './results.js'
 
@@ -26,6 +26,8 @@ type RoomSocket = Socket<ToServer, ToClient>
 interface RoomMember extends Omit<Member, 'online'> {
   socket: RoomSocket | null
   tokenHash: Buffer
+  chatSince: number
+  chatRate: Bucket
 }
 
 interface TableHand {
@@ -54,6 +56,7 @@ interface Room {
   hand: TableHand | null
   turn: Turn | null
   history: RoomView['history']
+  chat: ChatMessage[]
   pendingResult: HandResult | null
 }
 
@@ -128,10 +131,10 @@ function updatePresence(room: Room): void {
   const online = members.filter(member => member.socket !== null)
   room.offlineSince = online.length ? null : room.offlineSince ?? Date.now()
 
-  const host = room.members.get(room.host)
-  if (host && (host.socket || !online.length)) return
-  room.host = (online.find(member => member.seat !== null) ?? online[0] ??
-    members.find(member => member.seat !== null) ?? members[0])?.id ?? ''
+  // A dropped connection keeps its membership, including the host role.
+  // Only a vacant role (creation or explicit departure) needs a successor.
+  if (room.members.has(room.host)) return
+  room.host = (online.find(member => member.seat !== null) ?? online[0])?.id ?? ''
 }
 
 export function attachRoomHandlers(
@@ -186,7 +189,7 @@ export function attachRoomHandlers(
     }
   }
 
-  function broadcast(room: Room): void {
+  function buildState(room: Room) {
     const hand = room.hand
     const liveStacks = new Map<string, number>()
     if (hand && hand.publicView.street !== 'finished') {
@@ -200,25 +203,37 @@ export function attachRoomHandlers(
       totalBuyIn: member.totalBuyIn,
       online: member.socket !== null,
     }))
-    const state = {
-      room: room.code,
-      host: room.host,
-      settings: room.settings,
-      members,
-      departed: room.departed,
-      handNo: room.handNo,
-      turnId: room.turn?.id ?? '',
-      deadline: room.turn?.deadline ?? null,
-      serverTime: Date.now(),
-      inviteBase: options.inviteBase(),
-      history: room.history,
+    return {
+      hand,
+      state: {
+        room: room.code,
+        host: room.host,
+        settings: room.settings,
+        members,
+        departed: room.departed,
+        handNo: room.handNo,
+        turnId: room.turn?.id ?? '',
+        deadline: room.turn?.deadline ?? null,
+        serverTime: Date.now(),
+        inviteBase: options.inviteBase(),
+        history: room.history,
+      },
     }
+  }
+
+  function sendMemberState(room: Room, member: RoomMember, built = buildState(room)): void {
+    if (!member.socket) return
+    const { hand, state } = built
+    const view = hand?.startingStacks.has(member.id) ? hand.engine.view(member.id) : hand?.publicView
+    member.socket.emit('state', {
+      ...state, me: member.id, hand: view && hand ? { ...view, log: hand.publicView.log } : null,
+    })
+  }
+
+  function broadcast(room: Room): void {
+    const built = buildState(room)
     for (const member of room.members.values()) {
-      if (!member.socket) continue
-      const view = hand?.startingStacks.has(member.id) ? hand.engine.view(member.id) : hand?.publicView
-      member.socket.emit('state', {
-        ...state, me: member.id, hand: view && hand ? { ...view, log: hand.publicView.log } : null,
-      })
+      sendMemberState(room, member, built)
     }
   }
 
@@ -295,6 +310,7 @@ export function attachRoomHandlers(
     const token = randomBytes(32).toString('base64url')
     const member: RoomMember = {
       id: randomUUID(), name, seat, stack: 0, totalBuyIn: 0, socket: null, tokenHash: hashToken(token),
+      chatSince: room.chat.at(-1)?.id ?? 0, chatRate: { tokens: 4, updatedAt: Date.now() },
     }
     // Once play has started, all first and repeat buy-ins require the host.
     // Leaving and re-entering under another nickname cannot mint more chips.
@@ -334,7 +350,7 @@ export function attachRoomHandlers(
         code, instance: randomUUID(), settings: command.settings,
         passwordProof: passwordProof(code, command.password),
         members: new Map(), departed: [], host: '', offlineSince: null, lastDealerSeat: -1,
-        handNo: 0, hand: null, turn: null, history: [], pendingResult: null,
+        handNo: 0, hand: null, turn: null, history: [], chat: [], pendingResult: null,
       }
       const session = newMember(connection, room, command.name, 0)
       rooms.set(code, room)
@@ -471,6 +487,18 @@ export function attachRoomHandlers(
         socket?.emit('removed', '你已被房主移出房间。')
         break
       }
+      case 'chat': {
+        const time = Date.now()
+        if (!useToken(member.chatRate, 4, 1200, time)) throw new CommandError('消息发送太快了，请稍后再发。')
+        const message: ChatMessage = {
+          id: (room.chat.at(-1)?.id ?? 0) + 1, from: member.id, name: member.name,
+          seat: member.seat, text: command.text, time,
+        }
+        room.chat.push(message)
+        if (room.chat.length > chatLimit) room.chat.shift()
+        for (const target of room.members.values()) target.socket?.emit('chat', message)
+        return {}
+      }
       case 'react':
         if (!useToken(connection.reactions, 4, 1000, Date.now())) throw new CommandError('表情发送太快了。')
         for (const target of room.members.values()) {
@@ -495,6 +523,7 @@ export function attachRoomHandlers(
       reactions: { tokens: 4, updatedAt: now },
       detach() {
         socket.off('command', onCommand)
+        socket.off('sync', onSync)
         socket.off('disconnect', onDisconnect)
       },
     }
@@ -524,6 +553,23 @@ export function attachRoomHandlers(
       }
       ack(outcome.session ? { ok: true, session: outcome.session } : { ok: true })
       if (outcome.room) broadcast(outcome.room)
+      // Refill only this seat on resume. Newcomers cannot read earlier messages.
+      if (parsed.data.type === 'resume' && connection.membership) {
+        const { room, member } = connection.membership
+        socket.emit('chatHistory', room.chat.filter(message => message.id > member.chatSince))
+      }
+    }
+    function onSync(ack: (ok: boolean) => void): void {
+      if (typeof ack !== 'function') return
+      if (!useToken(connection.commands, 24, 100, Date.now())) {
+        ack(false)
+        return
+      }
+      const membership = connection.membership
+      if (membership && membership.member.socket === socket) {
+        sendMemberState(membership.room, membership.member)
+      }
+      ack(true)
     }
     function onDisconnect(): void {
       connection.detach()
@@ -538,6 +584,7 @@ export function attachRoomHandlers(
     }
     connections.set(socket, connection)
     socket.on('command', onCommand)
+    socket.on('sync', onSync)
     socket.on('disconnect', onDisconnect)
   }
 

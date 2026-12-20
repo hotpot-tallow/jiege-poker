@@ -1,11 +1,13 @@
 ﻿import { useState, type FormEvent } from 'react'
 import { defaults } from '../shared/protocol'
 import { Art, Icon, RoomLights, Table } from './Art'
-import { AudioButton, Modal, Rules } from './Common'
-import { connectionText, linkedRoom, setRoomURL, type Connection, type Sound } from './connection'
+import { AudioButton, Modal, MusicButton } from './Common'
+import { connectionText, linkedRoom, setRoomURL, type Connection } from './connection'
+import type { Sound } from './audio'
 import { Marquee } from './Marquee'
+import { markTutorialDone, shouldShowTutorial, Tutorial } from './Tutorial'
 
-type Panel = '创建房间' | '加入房间' | '玩法说明'
+type Panel = '创建房间' | '加入房间' | '玩法教程' | '新手教程'
 function Entry({ create, net }: {create:boolean; net:Connection}) {
   const [blind, setBlind] = useState(String(defaults.smallBlind))
   const [show, setShow] = useState(false)
@@ -54,10 +56,14 @@ function Entry({ create, net }: {create:boolean; net:Connection}) {
 }
 
 export function Lobby({net,sound}: {net:Connection;sound:Sound}) {
-  const [panel, setPanel] = useState<Panel|null>(()=>linkedRoom()?'加入房间':null)
+  const [panel, setPanel] = useState<Panel|null>(() =>
+    linkedRoom() ? '加入房间' : shouldShowTutorial() ? '新手教程' : null,
+  )
+  const isTutorial = panel === '玩法教程' || panel === '新手教程'
   function close() {
     if (net.busy && net.status === 'online') return
     if (panel === '加入房间') setRoomURL()
+    if (isTutorial) markTutorialDone()
     setPanel(null)
     net.notify('')
   }
@@ -66,7 +72,8 @@ export function Lobby({net,sound}: {net:Connection;sound:Sound}) {
     <div className="inlay" aria-hidden="true">{[0,1,2,3].map(i=><div key={i}/>)}</div>
     <div className="lobby-status"><span className={'led '+net.status}/>{connectionText[net.status]}</div>
     <div className="lobby-tools">
-      <button className="help" onClick={()=>setPanel('玩法说明')}><Icon id="rules"/>玩法说明</button>
+      <button className="help" onClick={()=>setPanel('玩法教程')}><Icon id="rules"/>玩法教程</button>
+      <MusicButton sound={sound}/>
       <AudioButton sound={sound}/>
     </div>
     <Table/>
@@ -78,8 +85,8 @@ export function Lobby({net,sound}: {net:Connection;sound:Sound}) {
       </div>
       <div className="disclaimer"><Art id="mark"/>2–9 人联机 <i/> 虚拟筹码 <i/> 仅供娱乐</div>
     </div>
-    {panel && <Modal title={panel} close={close} notice={net.notice}>
-      {panel === '玩法说明' ? <Rules/> : <Entry create={panel==='创建房间'} net={net}/>}
+    {panel && <Modal title={panel} close={close} notice={net.notice} className={isTutorial ? 'tutorial-dialog' : undefined}>
+      {isTutorial ? <Tutorial onboarding={panel === '新手教程'} close={close}/> : <Entry create={panel==='创建房间'} net={net}/>}
     </Modal>}
   </main>
 }

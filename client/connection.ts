@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
-import type { Command, Invitation, RoomView, Session, ToClient, ToServer } from '../shared/protocol'
+import { chatLimit, type ChatMessage, type Command, type Invitation, type RoomView, type Session, type ToClient, type ToServer } from '../shared/protocol'
 
 export type Send = (command: Command) => Promise<boolean>
 export type Connection = ReturnType<typeof useConnection>
@@ -65,6 +65,7 @@ export function useConnection() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [bubble, setBubble] = useState<Bubble>()
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [initialSession] = useState(savedSession)
   const session = useRef(initialSession)
   const transport = useRef<Socket<ToClient, ToServer> | null>(null)
@@ -86,8 +87,21 @@ export function useConnection() {
       else sessionStorage.removeItem(storageKey)
     } catch { if (data) notify('浏览器未允许保存会话，刷新后可能无法恢复座位') }
     if (!keepRoom) setRoomURL(data?.room)
-    if (!data) { setView(null); setBubble(undefined) }
+    if (!data) { setView(null); setBubble(undefined); setMessages([]) }
   }, [notify])
+
+  // Messages never occupy the action lock, retry automatically or reset the socket.
+  const sendChat = useCallback(async (text: string) => {
+    const socket = transport.current
+    if (!socket?.connected || !session.current) return '连接恢复后再试'
+    const generation = serial.current
+    try {
+      const reply = await socket.timeout(6000).emitWithAck('command', { type:'chat', text })
+      if (generation === serial.current && reply.ok) return ''
+      if (!reply.ok) return reply.error
+    } catch { /* Delivery is uncertain. Keep the draft for the sender. */ }
+    return '未收到发送确认，请先查看聊天记录'
+  }, [])
 
   const send: Send = useCallback(async (command: Command) => {
     const socket = transport.current
@@ -132,11 +146,22 @@ export function useConnection() {
   }, [save, notify])
 
   useEffect(() => {
-    const socket: Socket<ToClient,ToServer> = io({ autoConnect:false })
+    const socket: Socket<ToClient,ToServer> = io({
+      autoConnect: false,
+      transports: ['websocket', 'polling'],
+      tryAllTransports: true,
+      reconnectionDelay: 400,
+      reconnectionDelayMax: 3000,
+      timeout: 10000,
+    })
     transport.current = socket
     let backoff = 500
     let reconnectTimer: number | undefined
     let stableTimer: number | undefined
+    let hiddenAt = 0
+    let lastWake = 0
+    let probing = false
+    let ready = false
     const clearTimers = () => {
       window.clearTimeout(reconnectTimer)
       window.clearTimeout(stableTimer)
@@ -144,6 +169,7 @@ export function useConnection() {
     const reset = () => {
       serial.current++
       inFlight.current = false
+      probing = false
       setBusy(false)
     }
     socket.on('connect', () => {
@@ -169,6 +195,8 @@ export function useConnection() {
       }
     })
     socket.on('state', setView)
+    socket.on('chat', message => setMessages(list => [...list, message].slice(-chatLimit)))
+    socket.on('chatHistory', setMessages)
     socket.on('invitation', setInvitation)
     socket.on('removed', reason => {
       reset()
@@ -180,17 +208,54 @@ export function useConnection() {
     socket.on('reaction', event => setBubble({...event, serial:++reactionId}))
     const close = checkDuplicate(() => session.current, duplicate => {
       if (duplicate) save(null, true)
+      ready = true
       socket.connect()
     })
-    const offline = () => { clearTimers(); socket.disconnect() }
-    const online = (e:PageTransitionEvent) => { if (e.persisted) socket.connect() }
-    window.addEventListener('pagehide', offline)
-    window.addEventListener('pageshow', online)
+    // Mobile browsers frequently suspend timers or drop TCP when switching apps.
+    // On return, reconnect immediately if closed, or probe liveness so half-open
+    // sockets recover in seconds instead of waiting for pingTimeout.
+    const wake = (forceProbe = false) => {
+      if (!ready) return
+      const now = Date.now()
+      if (now - lastWake < 1200) return
+      lastWake = now
+      const away = hiddenAt ? now - hiddenAt : 0
+      hiddenAt = 0
+      if (!socket.connected) {
+        clearTimers()
+        socket.connect()
+        return
+      }
+      if (probing || (!forceProbe && away < 1500)) return
+      probing = true
+      const generation = serial.current
+      socket.timeout(3500).emitWithAck('sync').catch(() => {
+        if (generation === serial.current && socket.connected) {
+          socket.disconnect().connect()
+        }
+      }).finally(() => { probing = false })
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now()
+      else if (hiddenAt) wake()
+    }
+    const onPageHide = (e: PageTransitionEvent) => {
+      hiddenAt = Date.now()
+      if (!e.persisted) { clearTimers(); socket.disconnect() }
+    }
+    const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) wake(true) }
+    const onOnline = () => wake(true)
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('online', onOnline)
     return () => {
       serial.current++
       clearTimers()
-      window.removeEventListener('pagehide', offline)
-      window.removeEventListener('pageshow', online)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('online', onOnline)
       close?.()
       socket.removeAllListeners()
       socket.disconnect()
@@ -198,33 +263,5 @@ export function useConnection() {
     }
   }, [send, save, notify])
 
-  return {view, invitation, status, busy:busy || status !== 'online', notice, notify, send, bubble, restoring: !view && !!session.current}
+  return {view, invitation, status, busy:busy || status !== 'online', notice, notify, send, bubble, messages, sendChat, restoring: !view && !!session.current}
 }
-
-let audio: AudioContext | undefined
-export function useSound() {
-  const [sound, setSound] = useState(false)
-  const play = useCallback((frequency:number, delay=0, length=.16) => {
-    if (!audio || audio.state !== 'running') return
-    const start = audio.currentTime + delay, osc = audio.createOscillator(), gain = audio.createGain()
-    osc.frequency.value = frequency
-    gain.gain.setValueAtTime(.0001, start)
-    gain.gain.exponentialRampToValueAtTime(.06, start + .008)
-    gain.gain.exponentialRampToValueAtTime(.0001, start + length)
-    osc.connect(gain).connect(audio.destination)
-    osc.start(start)
-    osc.stop(start+length)
-  }, [])
-  return {
-    sound,
-    toggle: async () => {
-      if (sound) { setSound(false); return }
-      audio ??= new AudioContext()
-      await audio.resume()
-      setSound(true)
-      play(780)
-    },
-    play: sound ? play : undefined,
-  }
-}
-export type Sound = ReturnType<typeof useSound>

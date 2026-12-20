@@ -1,11 +1,14 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { reactions, type RoomView } from '../shared/protocol'
 import { Art, Icon } from './Art'
-import { AudioButton } from './Common'
+import { AudioButton, MusicButton } from './Common'
 import { Board } from './Board'
 import { Controls } from './Controls'
+import { Chat } from './Chat'
 import { Dialogs, type Panel } from './Dialogs'
-import { connectionText, type Connection, type Sound } from './connection'
+import { connectionText, type Connection } from './connection'
+import type { Sound } from './audio'
+import { shouldShowTutorial } from './Tutorial'
 
 function Reactions({net}:{net:Connection}) {
   const [active,setActive] = useState(false)
@@ -26,7 +29,12 @@ function Reactions({net}:{net:Connection}) {
 }
 
 export function Game({view,net,sound}:{view:RoomView;net:Connection;sound:Sound}) {
-  const [panel,open] = useState<Panel|null>(null)
+  const [onboarding, setOnboarding] = useState(() => !view.hand && shouldShowTutorial())
+  const [panel, setPanel] = useState<Panel|'chat'|null>(() => (!view.hand && shouldShowTutorial()) ? 'rules' : null)
+  const open = (next: Panel | 'chat' | null) => {
+    if (next !== 'rules') setOnboarding(false)
+    setPanel(next)
+  }
   const {hand,me,settings} = view
   const lastView = useRef<RoomView>(view)
   useEffect(()=>{
@@ -34,7 +42,8 @@ export function Game({view,net,sound}:{view:RoomView;net:Connection;sound:Sound}
     lastView.current = view
     if (!hand || previous===view) return
     if (hand.actor===me && previous.turnId!==view.turnId) {
-      open(null)
+      setOnboarding(false)
+      setPanel(null)
       sound.play?.(650);sound.play?.(880,.09)
     } else if (hand.street==='finished' && previous.hand?.street!=='finished') {
       sound.play?.(600);sound.play?.(800,.08);sound.play?.(980,.16,.28)
@@ -49,17 +58,20 @@ export function Game({view,net,sound}:{view:RoomView;net:Connection;sound:Sound}
         <span className="blinds">盲注 <b className="num">{settings.smallBlind} / {settings.smallBlind*2}</b></span>
       </div>
       <div className="tools">
+        <MusicButton sound={sound}/>
         <AudioButton sound={sound}/>
+        <button className="tool guide" title="新手教程与牌型" aria-label="玩法教程" onClick={()=>{setOnboarding(false);setPanel('rules')}}><Icon id="rules"/></button>
         <button className="tool stats" title="战绩" aria-label="战绩" onClick={()=>open('stats')}><Icon id="trophy"/></button>
         <button className="tool history" title="牌局记录" aria-label="牌局记录" onClick={()=>open('history')}><Icon id="book"/></button>
         <Reactions net={net}/>
+        <Chat net={net} view={view} active={panel==='chat'} toggle={show=>open(show?'chat':null)}/>
         <button className="invite" id="invite" aria-label="邀请好友" onClick={()=>open('invite')}><Icon id="plus"/><span>邀请<span className="more">好友</span></span></button>
         <button className="tool" aria-label="牌桌菜单" title="牌桌菜单" onClick={()=>open('menu')}><Icon id="menu"/></button>
       </div>
     </header>
     <Board view={view} bubble={net.bubble} open={open}/>
     <Controls view={view} net={net} sound={sound} open={open}/>
-    {panel&&<Dialogs open={open} panel={panel} net={net} view={view} sound={sound}/>}
+    {panel && panel!=='chat' && <Dialogs open={open} panel={panel} onboarding={onboarding} net={net} view={view} sound={sound}/>}
     {net.status!=='online' && <div className="toast" role="status">{connectionText[net.status]}…</div>}
   </div>
 }

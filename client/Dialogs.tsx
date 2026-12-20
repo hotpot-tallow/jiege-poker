@@ -2,11 +2,13 @@
 import QRCode from 'qrcode'
 import type { RoomView } from '../shared/protocol'
 import { Art, Icon, money, Paper, signed } from './Art'
-import { AudioButton, Modal, Rules } from './Common'
-import type { Connection, Sound } from './connection'
+import { Modal, SoundSettings } from './Common'
+import type { Connection } from './connection'
+import type { Sound } from './audio'
+import { markTutorialDone, Tutorial } from './Tutorial'
 
 export const names = {
-  invite:'邀请好友', menu:'牌桌菜单', rules:'玩法说明', history:'牌局记录', stats:'战绩',
+  invite:'邀请好友', menu:'牌桌菜单', rules:'玩法教程', history:'牌局记录', stats:'战绩',
   members:'成员管理', leave:'离开房间', result:'本手结算',
 }
 export type Panel = keyof typeof names
@@ -16,13 +18,14 @@ function Invite({view,net}:{view:RoomView;net:Connection}) {
   if (info?.status === 'checking') return <p role="status">正在验证外网链接，首次连接可能需要两分钟。你可以先关闭窗口，验证后这里会显示邀请二维码。</p>
   if (info?.status === 'unavailable') return <p className="local">外网通道未连接，本机牌局仍可继续。请房主查看启动窗口中的提示。</p>
   const base = info && 'url' in info ? info.url : view.inviteBase || location.origin
-  return <InviteCode key={base} view={view} base={base} pending={info?.status==='unverified'} fixed={info && 'url' in info ? info.fixed : undefined}/>
+  const direct = info && 'url' in info ? info.directUrl : undefined
+  return <InviteCode key={base + (direct || '')} view={view} base={base} direct={direct} pending={info?.status==='unverified'} fixed={info && 'url' in info ? info.fixed : undefined}/>
 }
 
-function InviteCode({view,base,pending,fixed}:{view:RoomView;base:string;pending:boolean;fixed?:boolean}) {
+function InviteCode({view,base,direct,pending,fixed}:{view:RoomView;base:string;direct?:string;pending:boolean;fixed?:boolean}) {
   const field = useRef<HTMLInputElement>(null)
   const [lobby,setLobby] = useState(false)
-  const link = new URL(new URL(base).origin)
+  const link = new URL(new URL(!lobby && direct ? direct : base).origin)
   if (!lobby) link.searchParams.set('room',view.room)
   const url = link.href
   const local = /^(127\.|localhost$|\[::1\]$|0\.0\.0\.0$)/i.test(link.hostname)
@@ -46,7 +49,7 @@ function InviteCode({view,base,pending,fixed}:{view:RoomView;base:string;pending
   }
   return <div className="invitation">
     {fixed && <div className="invite-choice">
-      <button aria-pressed={!lobby} onClick={()=>setLobby(false)}>邀请进房</button>
+      <button aria-pressed={!lobby} onClick={()=>setLobby(false)}>{direct ? '国内直连进房' : '邀请进房'}</button>
       <button aria-pressed={lobby} onClick={()=>setLobby(true)}>固定大厅</button>
     </div>}
     <div className="qr">{code && code!=='error' ? <img src={code} alt="邀请二维码"/> : code==='error'?'请使用链接':'生成中…'}</div>
@@ -54,7 +57,9 @@ function InviteCode({view,base,pending,fixed}:{view:RoomView;base:string;pending
     {pending && <p className="local">本机暂未验证此网址，建议先用手机移动网络试连。</p>}
     {fixed===false && <p className="local">临时链接，仅本次启动有效。</p>}
     {lobby ? <p>保存这个二维码，下次开桌也能用。进入大厅后输入房间号和口令。</p> :
-      local ? <p className="local">此链接和二维码仅本机可用。可在本机新标签页加入。</p> : <p>好友扫码或打开链接后加入，请单独告知口令。</p>}
+      local ? <p className="local">此链接和二维码仅本机可用。可在本机新标签页加入。</p> :
+      direct ? <p>国内低延迟直连链接，好友扫码或点开直接进房，请单独告知口令。</p> :
+      <p>好友扫码或打开链接后加入，请单独告知口令。</p>}
     <input className="url" ref={field} aria-label="邀请链接" readOnly value={url} onFocus={e=>e.target.select()}/>
     <button id="copy" className="primary gold" onClick={copy}><Icon id="copy"/>{label||(lobby?'复制固定大厅链接':'复制邀请链接')}</button>
   </div>
@@ -77,6 +82,7 @@ function Members({view,net}:{view:RoomView;net:Connection}) {
   </>
   return <>
     <p>入座 {seated} / {view.settings.maxPlayers} 人　旁观 {view.members.length-seated} 人
+      {view.members.some(m=>m.id===view.host && !m.online) && <><br/>房主暂时离线，回来后可继续管理牌桌。</>}
       {isHost && locked && <><br/>本手结束后可发码、补码或移出成员。</>}
       {isHost && !locked && view.members.some(m=>m.seat!==null&&!m.totalBuyIn) && <><br/>新入座玩家需要你发码后才能参赛。</>}</p>
     {view.members.map(m=><div className="line member" key={m.id}>
@@ -143,29 +149,36 @@ function Stats({view}:{view:RoomView}) {
   </>
 }
 
-export function Dialogs({view,net,panel,open,sound}:{
-  view:RoomView;net:Connection;panel:Panel;open:(name:Panel|null)=>void;sound:Sound
+export function Dialogs({view,net,panel,onboarding,open,sound}:{
+  view:RoomView;net:Connection;panel:Panel;onboarding?:boolean;open:(name:Panel|null)=>void;sound:Sound
 }) {
   const {settings:s} = view
   const leaving = view.hand?.street==='finished' ? undefined : view.hand?.players.find(p=>p.id===view.me)
-  const close = () => {open(null);net.notify('')}
+  const close = () => {
+    if (panel === 'rules') markTutorialDone()
+    open(null)
+    net.notify('')
+  }
   const links = [['members','group'],['history','book'],['stats','trophy'],['rules','rules']] as const
-  return <Modal key={panel} title={names[panel]} close={close} notice={net.notice} wide={panel==='stats'||panel==='members'}>
+  const title = panel === 'rules' && onboarding ? '新手教程' : names[panel]
+  return <Modal key={panel} title={title} close={close} notice={net.notice} wide={panel==='stats'||panel==='members'} className={panel==='rules'?'tutorial-dialog':undefined}>
     {panel==='invite' && <Invite view={view} net={net}/>}
-    {panel==='rules' && <Rules/>}
+    {panel==='rules' && <Tutorial onboarding={onboarding} close={close} initialStep={onboarding || !view.hand ? 0 : 2}/>}
     {panel==='members' && <Members view={view} net={net}/>}
     {panel==='stats' && <Stats view={view}/>}
     {panel==='result' && <Results view={view}/>}
     {panel==='history' && <History view={view}/>}
     {panel==='leave' && <>
       <p>确定离开房间 {view.room}？离开后无法恢复当前座位和筹码。</p>
+      {view.host===view.me && view.members.length>1 && <p>主动离开会移交房主。临时切换应用可保留房主身份。</p>}
       {leaving && !leaving.folded && <p>{leaving.allIn?'你已全下，本手仍会摊牌结算，结果计入离桌战绩。':'离开将立即弃牌，即使还没轮到你行动。'}</p>}
       {view.handNo>0 && <p>重新入座需房主发码。</p>}
       <div className="confirm"><button className="secondary" onClick={close}>取消</button><button className="danger" disabled={net.busy} onClick={()=>net.send({type:'leave'})}>确认离开</button></div>
     </>}
     {panel==='menu' && <>
-      <div className="line"><b>房间号　{view.room}</b><AudioButton sound={sound}/></div>
+      <div className="line"><b>房间号　{view.room}</b>{view.host===view.me && <span>你是房主</span>}</div>
       <p>初始筹码 {money(s.buyIn)}　盲注 {s.smallBlind} / {s.smallBlind*2}<br/>行动时间 {s.seconds} 秒　最多 {s.maxPlayers} 人</p>
+      <SoundSettings sound={sound}/>
       <div className="menu-grid">{links.map(([name,icon])=><button className="secondary" key={name} onClick={()=>open(name)}><Icon id={icon}/>{names[name]}</button>)}</div>
       <button className="danger" onClick={()=>open('leave')}><Icon id="exit"/>离开房间</button>
     </>}

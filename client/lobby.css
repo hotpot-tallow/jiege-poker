@@ -141,9 +141,78 @@ button:disabled{opacity:.5}
 .toast{position:fixed;top:80px;left:50%;max-width:86vw;width:max-content;transform:translateX(-50%);z-index:20;pointer-events:none;box-shadow:0 6px 24px #0006}
 .restoring{height:100dvh;display:grid;place-content:center;gap:14px;text-align:center}
 .restoring svg{width:72px;height:72px;margin:auto;color:var(--gold)}
+/* Illustrated Tutorial */
+dialog.tutorial-dialog{width:min(560px,94vw);overflow:hidden;display:flex;flex-direction:column;max-height:92dvh}
+dialog.tutorial-dialog .modal-top{flex:none;margin-bottom:12px}
+.tutorial{display:flex;flex-direction:column;min-height:0;gap:12px}
+.tut-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;background:#3a2d18;border:1px solid #c5954b88;color:#ffe6ae;font-size:13px;flex-wrap:wrap}
+.tut-skip-link{color:#ffd47d;font-weight:700;font-size:13px;padding:4px 10px;border-radius:9px;background:#ffffff12;border:1px solid #ffd47d55;white-space:nowrap}
+.tut-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#08191a;padding:4px;border-radius:12px;border:1px solid #2e4f49;flex:none}
+.tut-tabs button{min-height:34px;border-radius:9px;font-size:13px;color:#a9c5bc;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tut-tabs button.active{background:linear-gradient(#f8d284,#e4a743);color:#251506;font-weight:700;box-shadow:0 2px 6px #0004}
+.tut-body{overflow-y:auto;padding-right:2px;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:#46665e transparent}
+.tut-page{display:grid;gap:12px}
+.tut-lead{margin:0!important;color:#d6e7df!important;font-size:14px!important;line-height:1.65!important}
+.tut-lead strong{color:#ffdf93}
+.tut-diagram{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px;border-radius:14px;background:radial-gradient(ellipse at center,#145343,#092a25);border:1px solid #63a48e55}
+.tut-group{display:grid;justify-items:center;gap:7px}
+.tut-tag{font-size:12px;color:#ffe3a0;font-weight:700;letter-spacing:.3px}
+.tut-op{font:bold 22px var(--num);color:#ffd57d}
+.tut-cards{display:flex;gap:4px;align-items:center}
+.tut-board-stages{display:flex;gap:8px;align-items:flex-end}
+.tut-board-stages>div{display:grid;justify-items:center;gap:4px}
+.tut-board-stages small{font-size:11px;color:#b8d7ca}
+.tut-card{display:inline-block;width:42px;aspect-ratio:5/7;border-radius:5px;overflow:hidden;box-shadow:0 2px 6px #0008;flex:none;transition:transform .15s}
+.tut-card.active{box-shadow:0 0 0 1.5px #ffd77b,0 3px 8px #0009}
+.tut-card.dim{opacity:.42;filter:saturate(.45)}
+.tut-combo{text-align:center;font-size:13px;color:#e6f0ea;padding:7px 10px;border-radius:10px;background:#102b2a;border:1px dashed #d4af6477}
+.tut-combo strong{color:#ffd87e}
+.tut-timeline{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:4px;text-align:center}
+.tut-timeline>div{background:#0b2123;border:1px solid #355851;border-radius:10px;padding:7px 4px;display:grid;gap:2px}
+.tut-timeline b{font-size:12px;color:#ffde95}
+.tut-timeline small{font-size:11px;color:#aec7be}
+.tut-timeline>span{color:#d2ab64;font-weight:bold}
+.tut-callout{padding:10px 12px;border-radius:12px;background:#1d342b;border:1px solid #59a88866;font-size:13px;line-height:1.65;color:#ddf0e5}
+.tut-callout strong{color:#ffe08e}
+.tut-badges,.tut-actions,.tut-tips{display:grid;gap:8px}
+.tut-badge-row,.tut-act{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:12px;background:#0a1e20;border:1px solid #2b4a46}
+.tut-badge-row strong,.tut-tip strong{display:block;font-size:14px;color:#fff0cb}
+.tut-badge-row small{display:block;font-size:12px;color:#b2cbc2;margin-top:2px;line-height:1.45}
+.tut-chip-d{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;font:bold 17px Georgia;background:linear-gradient(#fffcec,#e7cb95);border:2px solid #765229;color:#321f13;outline:1px dashed #b28c53;outline-offset:-4px}
+.tut-pill{min-width:58px;height:28px;padding:0 8px;flex:none;border-radius:20px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:700}
+.tut-pill.blind{background:#3d3019;color:#ffdd91;border:1px solid #b58c44}
+.tut-pill.clock{background:#ffdc84;color:#361f0d}
+.tut-pill.clock .icon{width:14px;height:14px}
+.tut-page h3{margin:4px 0 0;font-size:15px}
+.tut-act{font-size:13px;color:#cce0d7;line-height:1.5}
+.tut-btn{min-width:56px;height:30px;flex:none;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:700}
+.tut-btn.fold{background:linear-gradient(#33484b,#233537);color:#eff5ed;border:1px solid #5c7574}
+.tut-btn.call{background:linear-gradient(#1ba880,#09745d);color:#f3ffef}
+.tut-btn.raise{background:linear-gradient(#ffdf89,#efa334);color:#382005}
+.tut-btn.allin{background:linear-gradient(#ff9b62,#c8452a);color:#fff7e8}
+.tut-ranks{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.tut-rank-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:12px;background:#0a1e20;border:1px solid #2b4a46;margin:0}
+.tut-rank-meta{display:flex;align-items:center;gap:9px;min-width:0}
+.tut-rank-no{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;font:bold 13px var(--num);background:#253f3c;color:#ffdc8b;border:1px solid #b6904d66}
+.tut-rank-meta strong{display:block;font-size:14px;color:#fff1ce}
+.tut-rank-meta small{display:block;font-size:12px;color:#acc6bd;margin-top:2px;line-height:1.35}
+.tut-rank-cards{display:flex;gap:3px;flex:none}
+.tut-rank-cards .tut-card{width:38px}
+.tut-tip{display:flex;gap:11px;align-items:flex-start;padding:11px 12px;border-radius:12px;background:#0a1e20;border:1px solid #2b4a46}
+.tut-tip-icon{font-size:22px;line-height:1.2;flex:none}
+.tut-tip p{margin:4px 0 0!important;font-size:13px!important;line-height:1.6!important;color:#b8d0c7!important}
+.tut-legal{text-align:center;font-size:12px;color:#93b0a6;padding-top:4px}
+.tut-foot{display:grid;grid-template-columns:1fr 1.35fr;gap:10px;padding-top:4px;border-top:1px solid #ffffff1c;flex:none}
 @media(max-width:500px){
   dialog{padding:18px;border-radius:18px}
   .settings-grid{column-gap:10px}
   .modal-top{margin-bottom:14px}
+  dialog.tutorial-dialog{padding:15px}
+  .tut-tabs button{font-size:12px}
+  .tut-card{width:36px}
+  .tut-rank-item{flex-direction:column;align-items:flex-start;gap:7px}
+  .tut-rank-cards .tut-card{width:44px}
+  .tut-timeline{grid-template-columns:1fr 1fr;gap:6px}
+  .tut-timeline>span{display:none}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}

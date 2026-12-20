@@ -8,6 +8,16 @@ export interface Settings {
 }
 export const defaults: Settings = { buyIn: 2000, smallBlind: 10, maxPlayers: 6, seconds: 30 }
 export const reactions = ['👍', '😂', '😎', '👏', '🤔', '🐟', '🔥', '❤️'] as const
+export const chatLength = 120
+export const chatLimit = 50
+export interface ChatMessage {
+  id: number // increasing within this room
+  from: string
+  name: string
+  seat: number | null
+  text: string
+  time: number
+}
 export interface Member {
   id: string
   name: string
@@ -48,16 +58,20 @@ export type Command =
   | { type: 'rebuy'; playerId: string } // host grants a new or additional buy-in between hands
   | { type: 'remove'; playerId: string } // host removes member between hands
   | { type: 'react'; emoji: string }
+  | { type: 'chat'; text: string }
 export type Reply = { ok: true; session?: Session } |
   { ok: false; error: string; retryable?: true; invalidSession?: true }
 export type Invitation = { status: 'checking' | 'unavailable' } |
-  { status: 'ready' | 'unverified'; url: string; fixed?: boolean }
+  { status: 'ready' | 'unverified'; url: string; fixed?: boolean; directUrl?: string }
 export interface ToServer {
   command: (cmd: Command, ack: (reply: Reply) => void) => void
+  sync: (ack: (ok: boolean) => void) => void
 }
 export interface ToClient {
   invitation: (info: Invitation) => void
   state: (state: RoomView) => void
   removed: (reason: string) => void
   reaction: (event: { id: string; emoji: string }) => void
+  chat: (message: ChatMessage) => void
+  chatHistory: (messages: ChatMessage[]) => void
 }

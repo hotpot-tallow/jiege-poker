@@ -1,7 +1,10 @@
 import { z } from 'zod'
-import { reactions } from '../shared/protocol.js'
+import { chatLength, reactions } from '../shared/protocol.js'
 
 const invalidText = /[\p{Cc}\p{Cs}\u061C\u200E\u200F\u2028-\u202E\u2066-\u2069]/u
+const message = z.string().max(2 * chatLength).trim().normalize().refine(value =>
+  /[^\s\p{Cf}]/u.test(value) && [...value].length <= chatLength && !invalidText.test(value),
+)
 const name = z.string().max(128).trim().normalize().refine(value =>
   value.length > 0 && [...value].length <= 12 && !invalidText.test(value),
 )
@@ -32,4 +35,5 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('act'), turnId: z.uuid(), action }),
   z.strictObject({ type: z.literal(['rebuy', 'remove']), playerId: z.uuid() }),
   z.strictObject({ type: z.literal('react'), emoji: z.enum(reactions) }),
+  z.strictObject({ type: z.literal('chat'), text: message }),
 ])

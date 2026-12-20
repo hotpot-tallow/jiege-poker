@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import type { Server } from 'socket.io'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Action, Card, HandStart } from '../shared/game.js'
-import { defaults, reactions, type Reply, type RoomView, type Session, type ToClient, type ToServer } from '../shared/protocol.js'
+import { chatLength, chatLimit, defaults, reactions, type ChatMessage, type Reply, type RoomView, type Session, type ToClient, type ToServer } from '../shared/protocol.js'
 import { attachRoomHandlers } from './rooms.js'
 
 const password = '好友局口令123'
@@ -19,6 +19,7 @@ class Peer extends EventEmitter {
   readonly states: RoomView[] = []
   readonly removed: string[] = []
   readonly reactions: { id: string; emoji: string }[] = []
+  messages: ChatMessage[] = []
   readonly sequence: string[] = []
   disconnected = false
 
@@ -31,6 +32,8 @@ class Peer extends EventEmitter {
     })
     this.on('removed', (reason: string) => this.removed.push(reason))
     this.on('reaction', (event: { id: string; emoji: string }) => this.reactions.push(event))
+    this.on('chat', (message: ChatMessage) => this.messages.push(message))
+    this.on('chatHistory', (history: ChatMessage[]) => { this.messages = history })
   }
 
   get state(): RoomView {
@@ -243,7 +246,7 @@ it('sends only the viewer’s hole cards and legal actions and seats new players
   expect(host.state.hand?.dealer).toBe(guest.state.me)
 })
 
-it('replaces an existing connection and keeps a disconnected seat without blocking the host role', () => {
+it('keeps the host across live replacement, disconnect and resume during a hand', () => {
   const { connect } = harness()
   const host = connect()
   const session = create(host, 2)
@@ -260,16 +263,94 @@ it('replaces an existing connection and keeps a disconnected seat without blocki
   expect(guest.state.host).toBe(before.me)
 
   replacement.disconnect()
-  expect(guest.state).toMatchObject({ host: guest.state.me, turnId: before.turnId })
+  expect(guest.state).toMatchObject({ host: before.me, turnId: before.turnId })
   expect(guest.state.members.find(member => member.id === before.me)).toMatchObject({ online: false, seat: 0 })
   const recovered = connect()
   recovered.must({ type: 'resume', ...session })
   expect(recovered.state.me).toBe(before.me)
-  expect(recovered.state.host).toBe(guest.state.me)
+  expect(recovered.state.host).toBe(before.me)
   recovered.must({ type: 'leave' })
+  expect(guest.state.host).toBe(guest.state.me)
   expect(guest.state.hand?.street).toBe('finished')
   expect(guest.state.members.map(member => member.id)).toEqual([guest.state.me])
   expect(connect().request({ type: 'resume', ...session })).toMatchObject({ ok: false })
+})
+
+it('preserves an offline creator when new people arrive, then hands over only on leave', () => {
+  vi.useFakeTimers()
+  const { connect } = harness()
+  const owner = connect()
+  const session = create(owner)
+  const id = owner.state.me
+  owner.disconnect()
+  vi.advanceTimersByTime(90_000)
+  const spectator = connect()
+  enter(spectator, session, '围观', true)
+  const guest = connect()
+  enter(guest, session, '迟到')
+  vi.advanceTimersByTime(35 * 60_000)
+  expect(guest.state.host).toBe(id)
+  expect(spectator.state.host).toBe(id)
+  for (const peer of [guest, spectator]) {
+    for (const type of ['rebuy', 'remove']) {
+      expect(peer.request({ type, playerId: id })).toMatchObject({ ok: false, error: /只有房主/ })
+    }
+    expect(peer.request({ type: 'start' })).toMatchObject({ ok: false, error: /只有房主/ })
+  }
+  const back = connect()
+  back.must({ type: 'resume', ...session })
+  expect(back.state).toMatchObject({ me: id, host: id })
+  back.must({ type: 'rebuy', playerId: guest.state.me })
+  back.must({ type: 'leave' })
+  expect(spectator.state.host).toBe(guest.state.me)
+})
+
+it('delivers bounded, server-attributed chat to members only, independently of hand state', () => {
+  vi.useFakeTimers()
+  const { connect } = harness()
+  const host = connect(), other = connect(), guest = connect(), watcher = connect()
+  const session = create(host)
+  create(other)
+  const chat = { type: 'chat', text: '  你好 🥳  ' }
+  expect(guest.request(chat)).toMatchObject({ ok: false })
+  host.must(chat)
+  const seat = enter(guest, session, '小猫')
+  enter(watcher, session, '小狗', true)
+  expect(guest.messages).toEqual([])
+  host.must({ type: 'start' })
+  const before = host.state
+  for (const invalid of ['', '  ', '\u200b', 'a\nb', 'a\u202eb', '🂡'.repeat(chatLength + 1)]) {
+    expect(guest.request({ type: 'chat', text: invalid })).toMatchObject({ ok: false })
+  }
+  expect(guest.request({ ...chat, from: before.me })).toMatchObject({ ok: false })
+  for (let i = 0; i < 4; i++) guest.must(chat)
+  expect(guest.request(chat)).toMatchObject({ ok: false, error: /太快/ })
+  expect(host.state).toBe(before)
+  expect(host.state).not.toHaveProperty('chat')
+  expect(watcher.messages).toHaveLength(4)
+  expect(watcher.messages[0]).toEqual({
+    id: 2, name: '小猫', from: guest.state.me, seat: 1, text: '你好 🥳', time: Date.now(),
+  })
+  guest.disconnect()
+  watcher.must({ type: 'chat', text: '🂡'.repeat(chatLength) })
+  const back = connect()
+  back.must({ type: 'resume', ...seat })
+  expect(back.request(chat)).toMatchObject({ ok: false, error: /太快/ })
+  expect(back.messages.map(m => m.id)).toEqual([2, 3, 4, 5, 6])
+  expect(back.messages.at(-1)?.seat).toBeNull()
+  back.disconnect()
+  for (let i = 0; i <= chatLimit; i++) {
+    vi.advanceTimersByTime(1200)
+    watcher.must({ type: 'chat', text: String(i) })
+  }
+  const again = connect()
+  again.must({ type: 'resume', ...seat })
+  expect(again.messages).toEqual(watcher.messages.slice(-chatLimit))
+  expect(other.messages).toEqual([])
+  again.must({ type: 'leave' })
+  expect(again.request(chat)).toMatchObject({ ok: false })
+  host.must(chat)
+  expect(again.messages).toHaveLength(chatLimit)
 })
 
 it('reserves a withdrawn seat during a hand and folds immediately without resetting the clock', () => {

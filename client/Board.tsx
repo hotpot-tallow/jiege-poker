@@ -84,7 +84,10 @@ function Seat({view,seat,point,front,bubble}: Omit<Props,'open'> & {seat:number;
       {acting && view.deadline && <Countdown view={view}/>}
     </div>
     <div className={'plaque'+(stack>=1000000?' rich':'')}>
-      <div className="name">{user.name}{mine?'（你）':''}</div>
+      <div className="name">
+        {hand && view.host===id && <span title="房主" aria-label="房主"><Icon id="crown"/></span>}
+        {user.name}{mine?'（你）':''}
+      </div>
       <div className="bank num"><Art id="coin"/>{money(stack)}</div>
     </div>
     <div className={'state'+(acting||winner?' warm':'')+((player?.bet||0)>99999?' big-stake':'')}>

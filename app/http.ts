@@ -56,6 +56,9 @@ export async function listen(port: number, publicUrl: () => string | null, webRo
   const io = new Server<ToServer, ToClient>(http, {
     serveClient: false,
     maxHttpBufferSize: 8192,
+    pingInterval: 20_000,
+    pingTimeout: 60_000,
+    perMessageDeflate: { threshold: 1024 },
     allowRequest(req, cb) { cb(null, allowed(req.headers.host, req.headers.origin)) },
   })
   // Only the local connector for this exact public host may provide a
@@ -63,8 +66,18 @@ export async function listen(port: number, publicUrl: () => string | null, webRo
   io.use((socket, next) => {
     const { address, headers } = socket.handshake
     if (address === '127.0.0.1' && publicUrl() === 'https://' + headers.host) {
-      const client = headers['cf-connecting-ip']
-      socket.data.entrySource = 'tunnel:' + (typeof client === 'string' && isIP(client) ? client : 'unknown')
+      const cf = headers['cf-connecting-ip']
+      let client: string | undefined
+      if (typeof cf === 'string') {
+        client = isIP(cf) ? cf : undefined
+      } else {
+        const xff = headers['x-forwarded-for']
+        if (typeof xff === 'string') {
+          const first = xff.split(',')[0]?.trim()
+          if (first && isIP(first)) client = first
+        }
+      }
+      socket.data.entrySource = 'tunnel:' + (client ?? 'unknown')
     }
     next()
   })

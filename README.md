@@ -1,56 +1,134 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<p align="center">
+  <img src="assets/icon.svg" width="76" height="76" alt="杰哥扑克图标">
+</p>
 
-# 杰哥扑克
+<h1 align="center">♠ 杰哥扑克（Jiege Poker）</h1>
 
-在自己的电脑上开一桌无限注德州扑克，2–9 人一起玩，只使用虚拟筹码。房主电脑负责发牌、验证行动、结算和保存记录。好友用手机或电脑浏览器加入。
+<p align="center">
+  轻量、免租服务器的网页版无限注德州扑克好友局（2–9 人远程联机，纯虚拟筹码）
+</p>
 
-## 在 Windows 开一局
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-%E2%89%A522.13-339933?logo=node.js&logoColor=white" alt="Node.js >= 22.13">
+  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=111" alt="React 19">
+  <img src="https://img.shields.io/badge/Socket.IO-4.8-010101?logo=socket.io&logoColor=white" alt="Socket.IO">
+</p>
 
-1. Windows x64 上安装 Node.js 22.13 或更高版本并保留 npm。首次运行会联网安装项目依赖。
-2. 双击 **启动杰哥扑克.bat**。程序构建网页、启动本机服务，后台建立 Cloudflare 临时隧道。首次会从 [Cloudflare 官方发行页](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) 下载约 56 MB 的工具，校验后放在项目的 `.local` 目录。无需安装系统服务。
-3. 在自动打开的本机网页输入昵称、设置房间口令、开房。等启动窗口显示「固定联机大厅」后，点击「邀请」分享链接或二维码，口令另发。刚启动时可能需要等两分钟。至少两位玩家入座、在线且有筹码后，房主可以发牌。
-4. 保持启动窗口打开、电脑联网且不休眠。散局后在启动窗口按 **Ctrl+C**，看到 `Terminate batch job (Y/N)?` 时输入 **Y** 并回车。停止服务会结束活跃房间。下次开桌仍用原来的固定大厅网址，需要新建房间。
+> **免责声明**：本项目仅用于亲友间线上娱乐与技术学习，全部筹码均为无现金价值的虚拟筹码，严禁用于任何形式的真实货币交易或赌博用途。
 
-只在电脑上体验时双击 **本机试玩.bat**，不会启动 Cloudflare。用普通窗口和无痕窗口模拟两位玩家，用不同昵称和相同口令进房。以 `127.0.0.1` 或 `localhost` 开头的地址只能用于本机，发给朋友无法连接。
+---
 
-## 手机和朋友使用固定入口
+## ✨ 界面预览
 
-- **首次启用 Pages**　在已配置原 Worker 的电脑上双击「首次启用Pages.bat」。选择原 Cloudflare 账号，在浏览器中确认 Wrangler 的 Pages 授权。脚本仅发布 `pages/public` 里的入口，验证成功后会打印固定网址、更新二维码并切换下次启动时的分享地址。当前牌局无需重启。此步骤只需执行一次。
-- **长期收藏**　使用「邀请 → 固定大厅」，或保存项目目录里的「杰哥扑克-固定大厅.png」。启用 Pages 后请收藏 `pages.dev` 地址，浏览器跳转后的 `trycloudflare.com` 地址只在本次启动期间有效。未切换时继续使用原来的 `workers.dev` 入口。
-- **这次进房**　使用「邀请 → 邀请进房」生成带六位房间号的链接，朋友打开即可输入昵称和口令。换房后需要新的房间号。
-- **显示等待开桌**　先检查电脑是否在线、启动窗口是否显示「固定联机大厅」，再点「重新连接」。若启动窗口提示固定大厅更新失败，可以先发本次临时链接。多台电脑共用同一份配置时，最近成功更新的服务会接管入口。
+| 桌面端大厅 | 桌面端对局 |
+| :---: | :---: |
+| <img src="assets/screenshots/desktop-home.png" width="420" alt="桌面端大厅"> | <img src="assets/screenshots/desktop-flop.png" width="420" alt="桌面端对局"> |
 
-固定大厅由一次部署的 [Cloudflare Worker](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) 提供。[Pages 服务绑定](https://developers.cloudflare.com/pages/functions/bindings/#service-bindings)在云端调用该 Worker，手机可以从 Pages 直接跳转到游戏，不必访问 `workers.dev`。每次联机启动时自动更新，日常游玩无需登录 Cloudflare。Worker 只记录当前隧道地址和随机服务标识，转发前会核对目标是否仍是这次启动的牌桌。服务不可用时显示等待页。房号只用于跳转，牌桌、发牌和战绩仍由本机处理。
+| 手机竖屏对局 | 图文新手教程（老手可跳过） | 房间实时聊天 |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/phone-flop.png" width="240" alt="手机端牌桌"> | <img src="assets/screenshots/phone-tutorial.png" width="240" alt="图文新手教程"> | <img src="assets/screenshots/phone-chat.png" width="240" alt="房间聊天"> |
 
-本机配置在 `.local/`，不进 Git。 `lobby.txt` 是可分享的网址，`worker-key.json` 是私有更新密钥，切勿发给他人。启用 Pages 后还有 `pages-domain.txt` 和 `pages-created.txt` 用于校验正式域名和项目。重装前请妥善备份。未配置固定大厅的副本仍可使用临时链接。只有维护原 Worker 代码时才需要在项目目录运行 `npm ci --prefix gateway`、登录对应的 Cloudflare 账号并运行 `npm run deploy --prefix gateway`。
+---
 
-## 联机说明
+## 🎯 核心特性
 
-- [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) 适合临时测试，网址经 Cloudflare 转发，没有可用性保证。知道网址的人可以访问大厅，请只向可信好友分享。默认监听 `127.0.0.1:3000`，无需配置路由器端口、FRP 或其他服务。
-- 网络短暂中断或刷新时，原标签页会自动尝试恢复座位。请勿清除页面存储或将个人重连凭据发给他人。关闭标签页后如果找不回座位，等本手结束，请房主在「成员管理」中移出旧座位，再重新加入。凭据失效时，加入表单会保留原房间号。
-- **发码与补码**　第一手开始前入座会自动获得初始筹码。第一手开始后，新加入、重新入座或从旁观转入座的玩家需等房主在两手之间打开「成员管理」，点击「发码」。筹码用完的玩家可由房主「补码」。每次发码或补码都增加一份初始筹码。
-- **断网与离桌**　断网时继续计时，到时能过牌就过牌，否则自动弃牌。主动点击「离开房间」会放弃座位，尚未全下的手牌立即弃牌。已经全下的手牌仍参与结算，结果记入离桌战绩。重新加入会获得新座位记录。
-- 房主离线时，管理权优先移交给其他在线的入座玩家，原房主重连后保留座位，管理权仍由新房主持有。如果所有人离线满 30 分钟，服务器会在牌局和战绩保存结束后回收房间。服务退出后需要重新开房。
-- 通过隧道访问时，服务端仅对当前公网域名下的本机转发请求读取 [Cloudflare 提供的访客地址](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip)，用于短时入房限流，不写入战绩。有效座位的恢复不消耗入房额度。
-- 若端口被其他程序占用，在项目目录的 PowerShell 中指定 `$env:PORT = '3100'` 再运行启动脚本。若隧道未连通，先检查网络、DNS 和系统时间，可先用本机试玩排除游戏问题。不要把本机编辑器或开发服务器映射到公网。
-- 「战绩」按每次入座分别展示筹码变化，保留已离桌玩家的记录。离桌记录超过 50 条时，保留最近 49 条明细和一条更早记录的合计。「牌局记录」保留最近 20 手，每手最多显示最后 80 条记录。本机 `.local/results.sqlite` 另存每手结算、昵称及筹码，不存底牌、口令或重连凭据。请勿对外分享数据目录。游戏网页仅从构建产物 `dist/` 提供，数据库和源代码不在静态目录内。
+- **完整无限注德州引擎（2–9 人）**：标准盲注与庄家位轮转（含多人转单挑防连续大盲）、翻牌前/翻牌/转牌/河牌四轮下注、多人不同筹码量 All-in **主池与边池拆分结算**、平分底池与牌型高亮展示；经过 10,000+ 手随机模拟并与独立牌型库 `pokersolver` 全量校验。
+- **服务端权威发牌，防作弊隔离**：洗牌、发牌、行动校验、结算全部在房主本机服务端完成；底牌按玩家隔离下发，旁观者与对手在摊牌前无法通过抓包/F12 看到他人底牌。
+- **手机端深度适配 & 切屏保活**：
+  - 竖屏自适应牌桌与单手快捷下注条（`⅓ 池 / ½ 池 / 满池 / 全下`）。
+  - WebSocket 优先直连 + 消息压缩 + 60 秒心跳容错 + 切回前台静默探活同步，切微信回消息不易掉线。
+  - **房主身份保留**：切屏、刷新、掉线或有新人进房均不会导致房主易主，仅房主主动点「离开房间」才自动移交。
+- **图文并茂新手教程**：内置 4 页纯矢量牌面引导（7 选 5 流程、按钮图解、10 种牌型大小图鉴、好友局贴士），首次进入自动弹出，老手一键跳过并永久记忆；对局中随时可一键查阅牌型图鉴。
+- **房间实时聊天 & 表情互动**：支持玩家与旁观者实时聊天（内存保留最近 50 条，重连自动补拉未读）、未读角标提醒、轮到出牌自动收起并保留草稿。
+- **零外部音频的原创轻爵士 BGM**：内置 Web Audio API 实时合成的背景音乐《夜猫慢拍》与出牌提示音，支持独立开关与音量调节，切后台自动暂停。
+- **好友局管理与战绩账本**：房主发码/补码（防止退出重进刷筹码）、移出离线成员、SQLite 本地记录战绩与盈亏账本（含已离桌玩家记录）。
+- **零成本公网联机（双隧道可选）**：
+  - **国内低延迟加速（推荐）**：一键配置免费 **cpolar 国内节点**，手机直连延迟低。
+  - **开箱即用**：内置 **Cloudflare Quick Tunnel**（免注册），可选搭配 Cloudflare Workers + Pages 提供永久固定入口网址与二维码。
 
-## 开发及验证
+---
 
-在项目根目录运行以下命令。Node 22 的部分版本会提示 SQLite 实验特性。
+## 🚀 快速开始
 
-| 命令 | 用途 |
-| --- | --- |
-| `npm ci` | 根据锁文件安装依赖 |
-| `npm run dev` | 构建后启动本机游戏，修改前端后需重新构建 |
-| `npm run build` | 构建 React 客户端 |
-| `npm start` | 使用现有构建产物启动本机游戏 |
-| `npm run online` | 使用现有构建产物启动游戏和临时公网隧道 |
-| `npm run check` | TypeScript 类型检查 |
-| `npm test` | 引擎、联机及 HTTP 自动测试 |
-| `npm run test:rules` | 默认模拟 10,000 手牌，包含随机离桌，抽取全下局与独立牌型库对照 |
-| `npm run test:ui` | 构建后使用无头 Chromium 验证桌面及手机布局、复制标签页、重连、发码与九人对局 |
-| `npm test --prefix gateway` | 使用 Node 22.19 或以上及独立的 gateway 依赖，在本地验证固定大厅授权、重启、停机和房号跳转，不修改线上大厅 |
-| `npm run test:online` | 构建后临时发布测试实例，验证公网 HTTPS、WebSocket、掉线恢复与一手双人牌局，结束后自动关闭 |
+### 环境要求
 
-前端在 `client/`，联机房间在 `server/`，纯规则引擎在 `engine/`，公共数据类型在 `shared/`，HTTP 服务与隧道启动器在 `app/`。两份早期离线美术原型保留于 `designs/`，不参与正式构建。
+- **Node.js `>= 22.13`**（需保留 `npm`）
+
+### 方式一：Windows 一键启动（最省事）
+
+1. **本机先体验**：双击 **`本机试玩.bat`**（只监听 `127.0.0.1:3000`，可用普通窗口 + 无痕窗口模拟两名玩家）。
+2. **远程邀请朋友开黑**：
+   - **（推荐）国内低延迟**：先双击 **`配置国内加速.bat`**，前往 [cpolar 控制台](https://dashboard.cpolar.com/auth) 免费获取 Authtoken 粘贴保存（仅保存在本地 `.local/`，不入库）。
+   - 双击 **`启动杰哥扑克.bat`**，自动构建网页、启动本机服务并建立公网通道。
+   - 在自动打开的页面里输入昵称、设置房间口令并开房，点击右上角 **「邀请好友」** 把链接或二维码发给朋友，口令单独告知即可。
+   - 游戏期间保持启动窗口打开、电脑联网不休眠；散局后按 `Ctrl+C` 关闭即可停止外网入口。
+
+### 方式二：跨平台命令行运行（macOS / Linux / Windows）
+
+```bash
+# 1. 安装依赖并构建前端
+npm ci
+npm run build
+
+# 2. 本机运行（http://127.0.0.1:3000）
+npm start
+
+# 3. 开启公网联机（自动优先使用已配置的 cpolar，否则使用 Cloudflare Quick Tunnel）
+npm run online
+```
+
+> 如需更换默认端口或指定隧道，可通过环境变量/参数控制：
+> - 更换端口：`PORT=3100 npm run online`（PowerShell：`$env:PORT='3100'; npm run online`）
+> - 强制切换隧道：`node --import tsx app/main.ts --online --tunnel=cloudflare` 或 `--tunnel=cpolar`
+
+---
+
+## 🌐 固定大厅入口（可选进阶）
+
+如果不希望每次重启更换临时网址，项目还包含一个极轻量的 **Cloudflare Workers + Pages 固定跳转入口**（代码位于 `gateway/` 与 `pages/`）：
+
+- 只保存当前在线牌桌的隧道地址与随机实例 ID，不保存任何房间、密码、底牌或战绩。
+- 启动联机时由本地自动刷新指向；电脑关机或停止服务后，访问固定网址会展示「等待开桌」提示页。
+- 首次部署可在完成 `gateway/` 的 Worker 部署后，在 Windows 上双击 **`首次启用Pages.bat`** 一键发布 Pages 入口并生成固定二维码。
+- 本机私密配置全部存放在 `.local/`（已在 `.gitignore` 中忽略），包括 `worker-key.json`、`cpolar/cpolar.yml`、`results.sqlite` 等，**请勿将 `.local/` 目录对外分享**。
+
+---
+
+## 🧩 项目结构
+
+```text
+├── engine/      # 纯规则德州扑克引擎（发牌、行动校验、主池/边池结算、7选5比牌）
+├── server/      # Socket.IO 房间管理、防作弊状态脱敏、聊天、房主保活、SQLite 战绩
+├── client/      # React 19 前端牌桌、图文新手教程、房间聊天、WebAudio 轻爵士 BGM
+├── shared/      # 前后端共享的 TypeScript 协议与游戏状态类型
+├── app/         # Express + Socket.IO 服务端入口、cpolar / Cloudflare 隧道管理
+├── gateway/     # 可选的 Cloudflare Worker 固定入口跳转服务
+├── pages/       # 可选的 Cloudflare Pages Service Binding 入口与安装脚本
+├── scripts/     # 启动与国内加速配置脚本
+├── tests/       # 单元、多人联机、HTTP 边界、10,000 手随机模拟与 Playwright 浏览器验收
+└── designs/     # 早期静态美术原型参考（不参与生产构建）
+```
+
+---
+
+## 🧪 开发与自动化测试
+
+```bash
+npm run check                 # TypeScript 类型检查
+npm run build                 # Vite 构建生产前端
+npm test                      # 运行全部 61 项引擎、房间、联机与 HTTP 单元测试
+npm run test:rules            # 随机模拟 10,000 手牌并与 pokersolver 对照验证
+npm run test:ui               # Playwright 无头浏览器端到端验收（桌面/平板/手机、教程、聊天、BGM、九人局）
+npm test --prefix gateway     # 本地 Miniflare 验证固定入口权限、跳转与停机页
+npm run test:online           # 公网隧道端到端冒烟测试
+```
+
+---
+
+## 📋 联机规则小贴士
+
+- **发码与补码**：第一手开局前入座自动发放初始筹码；第一手开始后新入座、重进或筹码归零的玩家，需由房主在两手之间打开「成员管理」发码/补码。
+- **断网与主动离桌**：断网会保留座位并继续倒计时（超时能过牌则过牌，否则自动弃牌）；主动点击「离开房间」将立即弃牌（已全下则照常参与摊牌结算）。
+- **房主移交与自动回收**：房主断网/切屏不会丢失权限；主动离桌时优先移交给在线入座玩家。全部成员离线满 30 分钟后自动回收房间。
+- **数据隐私**：本机 `.local/results.sqlite` 仅保存每手结算的昵称与筹码变动，不记录底牌、房间口令或聊天内容。

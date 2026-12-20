@@ -1,6 +1,7 @@
 ﻿import { createRoot } from 'react-dom/client'
 import { Art } from './Art'
-import { useConnection, useSound } from './connection'
+import { useConnection } from './connection'
+import { useSound } from './audio'
 import { Lobby } from './Lobby'
 import { Game } from './Game'
 import './base.css'

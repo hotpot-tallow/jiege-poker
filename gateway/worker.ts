@@ -26,7 +26,7 @@ const safeHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
 }
-const validOrigin = /^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.trycloudflare\.com$/
+const validOrigin = /^https:\/\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\.trycloudflare\.com|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.){1,4}cpolar\.(?:top|cn|io))$/
 const validInstance = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 
 function offline(url: string, head: boolean) {
@@ -65,7 +65,7 @@ export default {
       if (!crypto.subtle.timingSafeEqual(bytes.encode(auth), bytes.encode('Bearer ' + env.UPDATE_KEY))) return reply(403)
       const origin = request.headers.get('X-Game-Origin') ?? ''
       const instance = request.headers.get('X-Game-Instance') ?? ''
-      if (origin.length > 90 || !validOrigin.test(origin) || !validInstance.test(instance)) return reply(400)
+      if (origin.length > 120 || !validOrigin.test(origin) || !validInstance.test(instance)) return reply(400)
       const route = { origin, instance }
       const status = await health(route)
       if (status !== 'ok') return new Response(null, { status: 503, headers: { ...safeHeaders, 'X-Lobby-Check': status } })
